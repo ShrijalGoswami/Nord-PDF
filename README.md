@@ -55,7 +55,7 @@ another PC.
 | **Protect** | AES-256 password and permission restrictions (printing, copying, editing) |
 | **Reduce file size** | Compress images, subset fonts, Fast Web View |
 | **Print** | All, current, selected or custom pages, with or without comments, via the normal Windows print dialog |
-| **Everyday** | Search, unlimited undo/redo with full version history, document properties, bookmarks, password-protected files |
+| **Everyday** | Search, undo/redo with version history, document properties, bookmarks, password-protected files |
 | **Windows integration** | Double-click a PDF or use *Open with → Nord PDF*; drag files onto the app; one window for all your files |
 
 <p align="center">
@@ -70,11 +70,16 @@ another PC.
 
 * **Open PDFs from File Explorer:** right-click a PDF → *Open with → Nord PDF*, or drag files onto
   `NordPDF.exe`. To make it your default PDF app, click *Make default PDF app…* on the home screen.
-* **Your data:** open documents, edit history, Digital IDs and the log are kept in
-  `%LOCALAPPDATA%\NordPDF`. Nothing is sent anywhere. The app works without internet; the only
+* **Your data:** working copies of your documents, their edit history, Digital IDs and the log
+  are kept in `%LOCALAPPDATA%\NordPDF`. Nothing is sent anywhere. The app works without internet; the only
   network feature is an optional signature timestamp server that you configure yourself.
 * **Saving:** every change creates a new version you can undo. Use **Download** (`Ctrl+S`) to
   save the edited PDF wherever you like.
+* **Disk space stays bounded:** Nord PDF edits a working copy, never your original file. It keeps
+  the 10 most recent documents for *Continue editing* and removes those not opened for 30 days.
+  Undo history is capped (60 steps and 300 MB per document, 1 GB in total; the oldest steps go
+  first). The home screen shows the space used, with a remove button per document and
+  *Clear all*. The log and the window cache are trimmed automatically too.
 * **Uninstall:** run `NordPDF.exe --unregister` once (removes it from *Open with*), then delete
   `NordPDF.exe` and the folder `%LOCALAPPDATA%\NordPDF`.
 
@@ -115,7 +120,7 @@ launch instead.
 ### Tests
 
 ```powershell
-.\.venv\Scripts\python -m pytest                                   # 54 tests, temporary data folder
+.\.venv\Scripts\python -m pytest                                   # 62 tests, temporary data folder
 .\.venv\Scripts\python packaging\smoke_test_exe.py http://127.0.0.1:17999   # against a running NordPDF.exe --no-window --port 17999
 ```
 

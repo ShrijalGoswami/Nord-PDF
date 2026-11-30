@@ -60,8 +60,8 @@ static class Launcher
             if (!File.Exists(marker))
             {
                 if (!Install(self, start, length, version, root, target)) return 1;
-                RemoveOldVersions(root, version);
             }
+            RemoveOldVersions(root, version); // every start: versions that were still running last time
             var psi = new ProcessStartInfo(Path.Combine(target, "NordPDF.exe"), JoinArgs(args))
             {
                 WorkingDirectory = target,
@@ -223,14 +223,29 @@ static class Launcher
         }
     }
 
+    // Deletes other unpacked versions (~370 MB each). A version that is still running is skipped:
+    // Windows refuses to rename a folder while files inside it are open, so renaming first is a
+    // safe "is it in use?" test. Deleting in place could half-delete a running copy.
     static void RemoveOldVersions(string root, string keep)
     {
         try
         {
             foreach (var d in Directory.GetDirectories(root))
             {
-                if (string.Equals(Path.GetFileName(d), keep, StringComparison.OrdinalIgnoreCase)) continue;
-                try { Directory.Delete(d, true); } catch { /* still running: try again next update */ }
+                string name = Path.GetFileName(d);
+                if (string.Equals(name, keep, StringComparison.OrdinalIgnoreCase)) continue;
+                try
+                {
+                    string doomed = d;
+                    if (!name.EndsWith(".old", StringComparison.OrdinalIgnoreCase))
+                    {
+                        doomed = d + ".old";
+                        if (Directory.Exists(doomed)) Directory.Delete(doomed, true);
+                        Directory.Move(d, doomed); // fails while that version is running
+                    }
+                    Directory.Delete(doomed, true);
+                }
+                catch { /* in use (or locked by antivirus): try again next start */ }
             }
         }
         catch { }

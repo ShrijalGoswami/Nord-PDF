@@ -66,6 +66,11 @@ def setup() -> Path:
     os.environ.setdefault("NORDPDF_DATA", str(home / "data"))
     Path(os.environ["NORDPDF_DATA"]).mkdir(parents=True, exist_ok=True)
     logfile = home / "nordpdf.log"
+    try:  # keep the log small: start a fresh one past 2 MB (the previous one is kept as .old)
+        if logfile.stat().st_size > LOG_LIMIT:
+            logfile.replace(logfile.with_name(logfile.name + ".old"))
+    except OSError:
+        pass  # no log yet, or another Nord PDF has it open
     # A windowed .exe has no console: stdout/stderr are None and libraries that print would crash.
     if sys.stdout is None or sys.stderr is None:
         stream = open(logfile, "a", encoding="utf-8", buffering=1)
@@ -74,6 +79,47 @@ def setup() -> Path:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s",
                         handlers=[logging.FileHandler(logfile, encoding="utf-8")])
     return home
+
+
+LOG_LIMIT = 2 * 1024 * 1024
+WEBVIEW_CACHE_LIMIT = 150 * 1024 * 1024
+
+
+def _tree_size(p: Path) -> int:
+    total = 0
+    for root, _dirs, names in os.walk(p):
+        for n in names:
+            try:
+                total += os.path.getsize(os.path.join(root, n))
+            except OSError:
+                pass
+    return total
+
+
+def trim_webview_cache(storage: Path, limit: int = WEBVIEW_CACHE_LIMIT) -> None:
+    """The window keeps rendered page images in its HTTP cache. Clear the caches when they get
+    big (they refill on demand). Local Storage (recent settings, saved signature) is not touched.
+    Call only before the window starts."""
+    base = storage / "EBWebView"
+    caches = [base / "Default" / n for n in ("Cache", "Code Cache", "GPUCache")] + [base / "GrShaderCache"]
+    size = sum(_tree_size(c) for c in caches if c.is_dir())
+    if size > limit:
+        import shutil
+        for c in caches:
+            shutil.rmtree(c, ignore_errors=True)
+        log.info("cleared %.0f MB of window cache", size / 2 ** 20)
+
+
+def housekeeping() -> None:
+    """Background clean-up at start: old documents and undo history (see workspace.py limits)."""
+    try:
+        from pdfeditor import workspace
+        r = workspace.cleanup()
+        if r.get("removed") or r.get("compacted"):
+            log.info("housekeeping: removed %s and compacted %s old document(s); documents now use %.1f MB",
+                     r["removed"], r["compacted"], r["bytes"] / 2 ** 20)
+    except Exception:
+        log.warning("housekeeping failed", exc_info=True)
 
 
 def free_port(preferred: int) -> int:
@@ -205,6 +251,10 @@ def run_window(url: str, home: Path) -> None:
         threading.Thread(target=work, daemon=True).start()
 
     INSTANCE["on_open"] = on_open
+    try:
+        trim_webview_cache(home / "webview")
+    except Exception:
+        log.warning("could not trim the window cache", exc_info=True)
     webview.start(gui="edgechromium", private_mode=False, storage_path=str(home / "webview"),
                   debug=bool(os.environ.get("NORDPDF_DEBUG")))
 
@@ -312,6 +362,7 @@ def main() -> None:
         return
     from pdfeditor.app import INSTANCE, register_launch_file
 
+    threading.Thread(target=housekeeping, name="housekeeping", daemon=True).start()
     tokens = [register_launch_file(f) for f in files]
     if tokens:
         url += "#launch=" + ",".join(tokens)

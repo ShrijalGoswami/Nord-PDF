@@ -1,0 +1,187 @@
+"""Disk usage stays bounded: documents, undo history, the log and the window cache (v1.3.1)."""
+from __future__ import annotations
+
+import os
+import time
+
+import pymupdf
+import pytest
+from fastapi.testclient import TestClient
+
+import desktop
+from pdfeditor import workspace
+from pdfeditor.app import app
+from pdfeditor.core import forms
+from pdfeditor.workspace import Workspace
+from tests.test_core import make_doc
+
+client = TestClient(app)
+
+
+@pytest.fixture
+def sessions(tmp_path, monkeypatch):
+    """A private, empty documents folder for each test."""
+    d = tmp_path / "sessions"
+    d.mkdir()
+    monkeypatch.setattr(workspace, "SESSIONS_DIR", d)
+    return d
+
+
+def _age(ws: Workspace, days: float) -> None:
+    t = time.time() - days * 86400
+    os.utime(ws.dir / "meta.json", (t, t))
+
+
+def _edit(ws: Workspace, n: int = 1) -> None:
+    for i in range(n):
+        ws.apply(f"edit {i}", lambda d: d[0].insert_text((72, 700 + i), f"line {i}", fontsize=8))
+
+
+def test_undo_history_has_a_size_budget(sessions, monkeypatch):
+    ws = Workspace.create("a.pdf", make_doc(n_pages=3))
+    size = ws.path.stat().st_size
+    monkeypatch.setattr(workspace, "DOC_HISTORY_BUDGET", int(size * 4.5))
+    _edit(ws, 10)
+    files = list(ws.dir.glob("*.pdf"))
+    assert 2 <= len(ws.versions) <= 5 and len(files) == len(ws.versions)
+    assert sum(f.stat().st_size for f in files) <= size * 4.5 + size  # within budget (+ one version slack)
+    ws.undo()  # at least one undo step is always kept
+
+
+def test_old_and_surplus_documents_are_removed(sessions, monkeypatch):
+    docs = [Workspace.create(f"d{i}.pdf", make_doc()) for i in range(5)]
+    monkeypatch.setattr(workspace, "KEEP_DOCS", 3)
+    for i, ws in enumerate(docs):
+        _age(ws, 5 - i)  # d0 oldest ... d4 newest
+    r = workspace.cleanup()
+    assert {p.name for p in sessions.iterdir()} == {docs[2].id, docs[3].id, docs[4].id}, r  # only 3 kept
+    _age(docs[2], 45)  # not opened for 45 days: removed even though under the count
+    workspace.cleanup()
+    assert {p.name for p in sessions.iterdir()} == {docs[3].id, docs[4].id}
+
+
+def test_the_document_in_use_is_never_removed(sessions, monkeypatch):
+    a = Workspace.create("a.pdf", make_doc())
+    b = Workspace.create("b.pdf", make_doc())
+    monkeypatch.setattr(workspace, "MAX_IDLE_DAYS", 0)
+    monkeypatch.setattr(workspace, "STORAGE_BUDGET", 1)
+    _age(a, 1)
+    _age(b, 2)
+    workspace.cleanup(protect={b.id})
+    assert {p.name for p in sessions.iterdir()} == {a.id, b.id}  # a: most recent, b: protected
+
+
+def test_over_budget_forgets_old_undo_history_first(sessions, monkeypatch):
+    old = Workspace.create("old.pdf", make_doc(n_pages=4))
+    _edit(old, 6)
+    _age(old, 3)
+    new = Workspace.create("new.pdf", make_doc(n_pages=4))
+    _edit(new, 6)
+    one_doc = sum(f.stat().st_size for f in old.dir.iterdir())
+    monkeypatch.setattr(workspace, "STORAGE_BUDGET", int(one_doc * 1.6))
+    r = workspace.cleanup()
+    assert r["compacted"] == 1 and r["removed"] == 0, r
+    ws = Workspace(old.id)
+    assert len(ws.versions) == 1 and len(list(ws.dir.glob("*.pdf"))) == 1
+    assert "edit 5" in ws.versions[0].label  # the current state is kept
+    assert len(Workspace(new.id).versions) == 7  # the recent document keeps its undo history
+    assert (old.dir / "meta.json").stat().st_mtime < time.time() - 2 * 86400  # compacting is not "using"
+    monkeypatch.setattr(workspace, "STORAGE_BUDGET", 1)
+    workspace.cleanup()
+    assert [p.name for p in sessions.iterdir()] == [new.id]  # then whole documents, oldest first
+
+
+def test_unfinished_folders_are_cleaned(sessions):
+    junk = sessions / "deadbeef0000"
+    junk.mkdir()
+    (junk / "v0.pdf").write_bytes(b"%PDF-1.7 partial")
+    t = time.time() - 7200
+    os.utime(junk, (t, t))
+    fresh = sessions / "cafe00000000"  # being created right now: must survive
+    fresh.mkdir()
+    workspace.cleanup()
+    assert not junk.exists() and fresh.exists()
+
+
+def test_continue_editing_list_and_remove(sessions):
+    ids = [client.post("/api/documents", files={"file": (f"f{i}.pdf", make_doc(n_pages=i + 1), "application/pdf")}).json()["id"]
+           for i in range(3)]
+    r = client.get("/api/documents").json()
+    assert [d["id"] for d in r["documents"]] == ids[::-1]  # most recent first
+    assert r["documents"][0]["pages"] == 3 and r["total_bytes"] == sum(d["bytes"] for d in r["documents"]) > 0
+    client.get(f"/api/documents/{ids[0]}")  # opening it makes it the most recent
+    assert client.get("/api/documents").json()["documents"][0]["id"] == ids[0]
+    assert client.delete(f"/api/documents/{ids[1]}").status_code == 200
+    assert {d["id"] for d in client.get("/api/documents").json()["documents"]} == {ids[0], ids[2]}
+    assert client.delete("/api/documents").json()["removed"] == 2
+    assert client.get("/api/documents").json() == {"documents": [], "total_bytes": 0}
+    assert list(sessions.iterdir()) == []
+
+
+def test_log_and_window_cache_stay_small(tmp_path, monkeypatch):
+    storage = tmp_path / "webview"
+    cache = storage / "EBWebView" / "Default" / "Cache"
+    cache.mkdir(parents=True)
+    (cache / "data_1").write_bytes(b"x" * 4096)
+    keep = storage / "EBWebView" / "Default" / "Local Storage"
+    keep.mkdir()
+    (keep / "leveldb.log").write_bytes(b"settings")
+    desktop.trim_webview_cache(storage, limit=10_000)
+    assert cache.exists()  # under the limit: untouched
+    desktop.trim_webview_cache(storage, limit=1_000)
+    assert not cache.exists() and (keep / "leveldb.log").exists()
+
+    home = tmp_path / "home"
+    (home / "data").mkdir(parents=True)
+    log = home / "nordpdf.log"
+    log.write_bytes(b"x" * 100)
+    monkeypatch.setenv("NORDPDF_DATA", str(home / "data"))
+    monkeypatch.setattr(desktop, "LOG_LIMIT", 50)
+    import logging
+    root = logging.getLogger()
+    handlers = root.handlers[:]
+    try:
+        desktop.setup()
+    finally:
+        for h in root.handlers[:]:
+            if h not in handlers:
+                root.removeHandler(h)
+                h.close()
+    assert (home / "nordpdf.log.old").stat().st_size == 100
+
+
+def _listbox_pdf() -> bytes:
+    d = pymupdf.open()
+    p = d.new_page()
+    w = pymupdf.Widget()
+    w.field_type, w.field_name = pymupdf.PDF_WIDGET_TYPE_LISTBOX, "colours"
+    w.rect, w.choice_values = pymupdf.Rect(72, 100, 250, 180), ["Red", "Grün (dark)", "नीला"]
+    w.field_flags = pymupdf.PDF_CH_FIELD_IS_MULTI_SELECT
+    p.add_widget(w)
+    w = pymupdf.Widget()
+    w.field_type, w.field_name = pymupdf.PDF_WIDGET_TYPE_COMBOBOX, "size"
+    w.rect, w.choice_values, w.field_value = pymupdf.Rect(72, 200, 250, 220), ["S", "M", "L"], "M"
+    p.add_widget(w)
+    return d.tobytes()
+
+
+def test_multi_select_list_fields(sessions, tmp_path):
+    """Several choices used to be written as the text "['Red', 'Blue']", which emptied the field."""
+    did = client.post("/api/documents", files={"file": ("form.pdf", _listbox_pdf(), "application/pdf")}).json()["id"]
+    fields = {f["name"]: f for f in client.get(f"/api/documents/{did}/fields").json()["fields"]}
+    lb, combo = fields["colours"], fields["size"]
+    assert lb["multi"] is True and lb["value"] == [] and combo["multi"] is False and combo["value"] == "M"
+    r = client.post(f"/api/documents/{did}/ops/fill_form",
+                    json={"values": {str(lb["xref"]): ["Red", "नीला"], str(combo["xref"]): "L"}})
+    assert r.status_code == 200 and r.json()["result"]["changed"] == 2, r.text
+    fields = {f["name"]: f for f in client.get(f"/api/documents/{did}/fields").json()["fields"]}
+    assert fields["colours"]["value"] == ["Red", "नीला"] and fields["size"]["value"] == "L"
+    # the saved file carries /V [..] and /I [0 2], as other viewers expect
+    pdf = client.get(f"/api/documents/{did}/file").content
+    doc = pymupdf.open(stream=pdf, filetype="pdf")
+    w = next(doc[0].widgets(types=[pymupdf.PDF_WIDGET_TYPE_LISTBOX]))
+    fx = forms._field_xref(doc, w.xref)
+    assert doc.xref_get_key(fx, "I") == ("array", "[0 2]")
+    assert forms._selected(doc, w) == ["Red", "नीला"]
+    client.post(f"/api/documents/{did}/ops/fill_form", json={"values": {str(lb["xref"]): []}})
+    assert {f["name"]: f for f in client.get(f"/api/documents/{did}/fields").json()["fields"]}["colours"]["value"] == []

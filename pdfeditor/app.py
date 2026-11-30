@@ -23,6 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from .core import convert, edit, forms, headerfooter, imageedit, ocr, pages, render, security, sign, watermark
 from .core import images as pdfimages
 from .core.geometry import parse_pages
+from . import workspace
 from .workspace import ROOT, Workspace, WorkspaceError, is_signed_file, open_workspace
 
 log = logging.getLogger("pdfeditor")
@@ -284,9 +285,23 @@ async def merge_documents(files: list[UploadFile] = File(...)):
     return doc_payload(Workspace.create_from_doc("Merged.pdf", merged, f"Merged {len(items)} PDFs"))
 
 
+@app.get("/api/documents")
+def list_documents():
+    """'Continue editing' on the home screen: recent documents and the disk space they use."""
+    return workspace.recent_documents()
+
+
+@app.delete("/api/documents")
+def remove_all_documents():
+    """Remove every working copy (the user's original files are not affected)."""
+    return {"removed": workspace.remove_all()}
+
+
 @app.get("/api/documents/{doc_id}")
 def get_document(doc_id: str):
-    return doc_payload(open_workspace(doc_id))
+    ws = open_workspace(doc_id)
+    ws.touch()
+    return doc_payload(ws)
 
 
 @app.delete("/api/documents/{doc_id}")

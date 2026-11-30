@@ -39,20 +39,11 @@ export function setDoc(doc) {
   }
   if (doc) {
     localStorage.setItem('nordpdf.last', doc.id);
-    rememberRecent(doc);
     if (state.current >= doc.page_count) state.current = doc.page_count - 1;
     state.selected = new Set([...state.selected].filter((p) => p < doc.page_count));
     if (!state.selected.size) state.selected.add(state.current);
   }
   emit('doc', { prev, doc });
-}
-
-function rememberRecent(doc) {
-  try {
-    const list = JSON.parse(localStorage.getItem('nordpdf.recent') || '[]').filter((r) => r.id !== doc.id);
-    list.unshift({ id: doc.id, filename: doc.filename, pages: doc.page_count, time: Date.now() });
-    localStorage.setItem('nordpdf.recent', JSON.stringify(list.slice(0, 8)));
-  } catch { /* ignore */ }
 }
 
 /**

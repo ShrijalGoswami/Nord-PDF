@@ -5,7 +5,7 @@ import { createFromFiles, createIdDialog, importIdDialog, openPanel, pageAction 
 import { downloadUrl, emit, exportFile, isDesktop, on, setDoc, state } from './state.js';
 import { deleteSelectedImage, deselectImage, setTool } from './tools.js';
 import { printDialog } from './print.js';
-import { $, $$, busy, field, h, icon, modal, pickFiles, toast } from './ui.js';
+import { $, $$, busy, confirmDialog, field, fmtBytes, h, icon, modal, pickFiles, toast } from './ui.js';
 import { fitWidth, refreshOverlays, scrollToPage, zoomTo } from './viewer.js';
 
 const home = $('#home');
@@ -130,23 +130,48 @@ async function idsDialog() {
   });
 }
 
-function renderRecent() {
+// "Continue editing": Nord PDF's working copies (with their undo history). Old ones are removed
+// automatically (see workspace.py); here the user can see the space they use and remove them.
+async function renderRecent() {
   const el = $('#recent');
-  let recent = [];
-  try { recent = JSON.parse(localStorage.getItem('nordpdf.recent') || '[]'); } catch { /* ignore */ }
+  let data = { documents: [], total_bytes: 0 };
+  try { data = await api.get('/api/documents'); } catch { /* engine not reachable */ }
   el.replaceChildren();
-  if (!recent.length) return;
-  el.append(h('h3', {}, 'Continue editing'));
-  for (const r of recent) {
-    el.append(h('button', {
-      class: 'recent-item', onclick: async () => {
-        try { openDoc(await api.get(docUrl(r.id))); } catch {
-          toast('That document is no longer available.', 'error');
-          localStorage.setItem('nordpdf.recent', JSON.stringify(recent.filter((x) => x.id !== r.id)));
-          renderRecent();
-        }
+  const docs = data.documents;
+  if (!docs.length) return;
+  el.append(h('div', { class: 'recent-head' },
+    h('h3', {}, 'Continue editing'),
+    h('span', { class: 'muted', title: 'Working copies and undo history. Your original files are separate.' }, `${fmtBytes(data.total_bytes)} on this PC`),
+    h('button', {
+      class: 'linkish', onclick: async () => {
+        if (!(await confirmDialog('Clear "Continue editing"?',
+          `Removes Nord PDF's working copies and undo history (${fmtBytes(data.total_bytes)}). Your original files are not affected.`, 'Clear all', true))) return;
+        try { await api.del('/api/documents'); } catch (e) { toast(e.message, 'error'); }
+        localStorage.removeItem('nordpdf.last');
+        renderRecent();
       },
-    }, icon('file'), h('span', { style: { flex: 1 } }, r.filename), h('span', { class: 'muted' }, `${r.pages} page${r.pages > 1 ? 's' : ''} · ${new Date(r.time).toLocaleDateString()}`)));
+    }, 'Clear all')));
+  for (const r of docs) {
+    const pages = r.pages == null ? '' : `${r.pages} page${r.pages === 1 ? '' : 's'} · `;
+    el.append(h('div', { class: 'recent-row', 'data-id': r.id },
+      h('button', {
+        class: 'recent-item', onclick: async () => {
+          try { openDoc(await api.get(docUrl(r.id))); } catch {
+            toast('That document is no longer available.', 'error');
+            renderRecent();
+          }
+        },
+      }, icon('file'), h('span', { class: 'grow' }, r.filename),
+      h('span', { class: 'muted' }, `${pages}${fmtBytes(r.bytes)} · ${new Date(r.time * 1000).toLocaleDateString()}`)),
+      h('button', {
+        class: 'icon-btn sm', title: 'Remove from this list and free the space (your original file is not affected)',
+        'aria-label': `Remove ${r.filename}`,
+        onclick: async () => {
+          try { await api.del(docUrl(r.id)); } catch { /* already gone */ }
+          if (localStorage.getItem('nordpdf.last') === r.id) localStorage.removeItem('nordpdf.last');
+          renderRecent();
+        },
+      }, icon('x'))));
   }
 }
 

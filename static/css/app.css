@@ -72,9 +72,15 @@ input, select, textarea { font: inherit; color: inherit; }
 .quick-card svg { grid-row: span 2; width: 30px; height: 30px; color: var(--accent); }
 .quick-card span { color: var(--muted); font-size: 13px; }
 .recent { margin-top: 28px; }
-.recent h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
-.recent-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; margin-bottom: 6px; text-align: left; }
+.recent h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0; }
+.recent-head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 8px; }
+.recent-head .muted { font-size: 12.5px; }
+.recent-head .linkish { margin-left: auto; font-size: 13px; }
+.recent-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.recent-item { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; text-align: left; }
 .recent-item:hover { border-color: var(--accent); }
+.recent-item .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-item .muted { flex: none; }
 
 /* ------------------------------------------------------------------ editor shell */
 .editor { display: grid; grid-template-rows: 52px auto 1fr 26px; height: 100%; }

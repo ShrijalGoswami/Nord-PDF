@@ -30,7 +30,7 @@ WHAT IT CAN DO
 - Fill & Sign, and real digital signatures with certificates (Digital IDs)
 - Watermarks, headers & footers, page numbers, Bates numbering
 - Redact (permanently remove) sensitive content, password-protect, compress
-- Print, search, unlimited undo
+- Print, search, undo/redo with version history
 
 OPEN PDFs FROM FILE EXPLORER
 ----------------------------
@@ -39,7 +39,10 @@ To make it your default PDF app, use "Make default PDF app..." on its home scree
 
 WHERE YOUR DATA IS
 ------------------
-%LOCALAPPDATA%\NordPDF  (open documents, edit history, Digital IDs, log)
+%LOCALAPPDATA%\NordPDF  (working copies, edit history, Digital IDs, log)
+Nord PDF edits a copy, never your original file. Old copies are removed
+automatically (the 10 most recent are kept, none older than 30 days, 1 GB
+at most), and "Continue editing" on the home screen has "Clear all".
 
 UNINSTALL
 ---------

@@ -734,6 +734,11 @@ async function formsPanel(root) {
     if (f.type === 'checkbox' || f.type === 'radio') {
       ctrl = h('input', { type: 'checkbox', checked: f.checked, disabled: f.readonly });
       root.append(h('label', { class: 'check', title: `Page ${f.page + 1}` }, ctrl, `${f.label}${f.type === 'radio' ? ` (${f.on_state})` : ''}`));
+    } else if (f.multi) { // list box that allows several choices (Ctrl/Shift-click)
+      const chosen = new Set(f.value || []);
+      ctrl = h('select', { multiple: true, size: Math.min(6, Math.max(3, f.options.length)), disabled: f.readonly },
+        ...f.options.map((o) => h('option', { value: o, selected: chosen.has(o) }, o)));
+      root.append(field(f.label, ctrl, 'Ctrl+click to choose several'));
     } else if (f.type === 'combobox' || f.type === 'listbox') {
       ctrl = h('select', { disabled: f.readonly }, h('option', { value: '' }, '—'), ...f.options.map((o) => h('option', { value: o }, o)));
       ctrl.value = f.value || '';
@@ -749,7 +754,13 @@ async function formsPanel(root) {
     h('button', {
       class: 'btn primary block', onclick: () => {
         const values = {};
+        const same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
         for (const [xref, { f, ctrl }] of inputs) {
+          if (f.multi) {
+            const v = [...ctrl.selectedOptions].map((o) => o.value);
+            if (!same(v, f.value || [])) values[xref] = v;
+            continue;
+          }
           const v = ctrl.type === 'checkbox' ? ctrl.checked : ctrl.value;
           const old = f.type === 'checkbox' || f.type === 'radio' ? f.checked : (f.value || '');
           if (v !== old) values[xref] = v;
