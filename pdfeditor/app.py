@@ -552,8 +552,7 @@ def _op_insert_pdf(ws, b):
 
 @op("crop")
 def _op_crop(ws, b):
-    return ws.apply("Crop pages", lambda d: pages.crop(d, b.get("pages") or [_page(b)], b["rect"],
-                                                       reference_page=_page(b)))
+    return ws.apply("Crop pages", lambda d: pages.crop(d, b.get("pages") or [_page(b)], b["rect"]))
 
 
 @op("watermark")
@@ -630,7 +629,7 @@ def _op_header_footer(ws, b):
             margin_top=float(b.get("margin_top", 36)), margin_bottom=float(b.get("margin_bottom", 30)),
             margin_side=float(b.get("margin_side", 54)),
             start_number=int(start) if start not in (None, "") else None,
-            bates_prefix=b.get("bates_prefix", ""), bates_start=int(b.get("bates_start", 1) or 1),
+            bates_prefix=b.get("bates_prefix", ""), bates_start=int(b["bates_start"]) if b.get("bates_start") not in (None, "") else 1,
             bates_digits=int(b.get("bates_digits", 6) or 6), bates_suffix=b.get("bates_suffix", ""),
             filename=ws.filename, title=title, date_format=b.get("date_format", "%d/%m/%Y")))
 

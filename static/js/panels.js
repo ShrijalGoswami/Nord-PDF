@@ -1,7 +1,7 @@
 // Right-hand tool panels.
 import { api, docUrl } from './api.js';
 import { imagesToPdfDialog } from './imagestopdf.js';
-import { printDialog } from './print.js';
+import { parseRange, printDialog } from './print.js';
 import { clearSignature, createSignature, getSignature } from './sigpad.js';
 import { downloadUrl, emit, exportFile, on, pageSel, runOp, setDoc, state } from './state.js';
 import { applyRedactions, loadAnnotations, setTool, startSignatureField } from './tools.js';
@@ -66,6 +66,8 @@ const callout = (html, kind = '') => h('div', { class: `callout ${kind}`, html }
 const title = (t) => h('div', { class: 'section-title' }, t);
 
 // =========================================================================== Organize
+const orgPrefs = { mode: 'every', every: 1, ranges: '', range: '' };
+
 export async function pageAction(action) {
   const sel = pageSel();
   const one = sel[0];
@@ -113,23 +115,47 @@ function organizePanel(root) {
     h('div', { style: { height: '8px' } }),
     h('button', { class: 'btn block', onclick: () => imagesToPdfDialog(null, 'insert') }, icon('image'), 'Insert images as pages…'));
 
-  let mode = 'every';
-  const every = h('input', { type: 'number', min: 1, value: 1 });
-  const ranges = h('input', { type: 'text', placeholder: '1-3; 4-6; 7-' });
-  const holder = h('div', {}, field('Pages per file', every));
+  // The panel is redrawn after every change and selection: typed values live in orgPrefs so they survive.
+  const P = orgPrefs;
+  const every = h('input', { type: 'number', min: 1, value: P.every });
+  every.addEventListener('input', () => { P.every = every.value; });
+  const ranges = h('input', { type: 'text', placeholder: '1-3; 4-6; 7-', value: P.ranges });
+  ranges.addEventListener('input', () => { P.ranges = ranges.value; });
+  const splitField = (v) => (v === 'every' ? field('Pages per file', every) : field('Ranges (separated by ;)', ranges));
+  const holder = h('div', {}, splitField(P.mode));
   root.append(title('Split document'),
-    segmented([['every', 'Every N pages'], ['ranges', 'Custom ranges']], mode, (v) => {
-      mode = v;
-      holder.replaceChildren(v === 'every' ? field('Pages per file', every) : field('Ranges (separated by ;)', ranges));
+    segmented([['every', 'Every N pages'], ['ranges', 'Custom ranges']], P.mode, (v) => {
+      P.mode = v;
+      holder.replaceChildren(splitField(v));
     }), h('div', { style: { height: '8px' } }), holder,
-    h('button', { class: 'btn block', onclick: () => exportFile(mode === 'every' ? { format: 'split', every: Number(every.value) || 1 } : { format: 'split', ranges: ranges.value }, 'Splitting…') }, icon('split'), 'Split & download ZIP'));
+    h('button', {
+      class: 'btn block', onclick: () => {
+        if (P.mode === 'ranges' && !ranges.value.trim()) { toast('Enter the ranges first, e.g. 1-3; 4-6; 7-', 'error'); ranges.focus(); return; }
+        exportFile(P.mode === 'every' ? { format: 'split', every: Number(every.value) || 1 } : { format: 'split', ranges: ranges.value }, 'Splitting…');
+      },
+    }, icon('split'), 'Split & download ZIP'));
 
   const rng = pagesInput('e.g. 2, 5-7');
+  rng.value = P.range;
+  rng.addEventListener('input', () => { P.range = rng.value; });
+  const range = () => {
+    if (rng.value.trim()) return rng.value.trim();
+    toast('Enter the pages first, e.g. 2, 5-7', 'error');
+    rng.focus();
+    return null;
+  };
   root.append(title('Page range'), field('Pages', rng),
     h('div', { class: 'row' },
-      h('button', { class: 'btn', onclick: () => rng.value && runOp('rotate', { pages: rng.value, angle: 90 }) }, 'Rotate'),
-      h('button', { class: 'btn', onclick: () => rng.value && exportFile({ format: 'extract', pages: rng.value }) }, 'Extract'),
-      h('button', { class: 'btn danger', onclick: async () => { if (rng.value && await confirmDialog('Delete pages', `Delete pages ${rng.value}?`, 'Delete', true)) runOp('delete_pages', { pages: rng.value }); } }, 'Delete')),
+      h('button', { class: 'btn', onclick: () => { const r = range(); if (r) runOp('rotate', { pages: r, angle: 90 }); } }, 'Rotate'),
+      h('button', { class: 'btn', onclick: () => { const r = range(); if (r) exportFile({ format: 'extract', pages: r }); } }, 'Extract'),
+      h('button', {
+        class: 'btn danger', onclick: async () => {
+          const r = range();
+          if (!r || !(await confirmDialog('Delete pages', `Delete pages ${r}?`, 'Delete', true))) return;
+          P.range = ''; // those page numbers now point at other pages
+          runOp('delete_pages', { pages: r });
+        },
+      }, 'Delete')),
     h('div', { style: { height: '8px' } }),
     h('button', { class: 'btn block', onclick: () => runOp('reorder', { order: state.doc.pages.map((_, i) => i).reverse() }, { success: 'Page order reversed' }) }, 'Reverse page order'));
 }
@@ -207,12 +233,14 @@ function headerFooterPanel(root) {
   const mm = (v) => (Number(v) || 0) * 72 / 25.4;
 
   const resolve = (t) => {
+    // same numbering as the engine: the real page number "of" all pages, or a restart from "First number"
     const n = state.doc.page_count;
+    const sel = (P.pages.trim() && parseRange(P.pages, n)) || [...Array(n).keys()];
     const start = P.start === '' ? 1 : Number(P.start) || 1;
     const now = new Date();
     const pad = (v) => String(v).padStart(2, '0');
     const values = {
-      '{page}': String(start), '{pages}': String(P.start === '' ? n : start + n - 1),
+      '{page}': String(P.start === '' ? (sel[0] ?? 0) + 1 : start), '{pages}': String(P.start === '' ? n : start + sel.length - 1),
       '{date}': `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`,
       '{time}': `${pad(now.getHours())}:${pad(now.getMinutes())}`, '{file}': state.doc.filename,
       '{title}': (state.doc.metadata || {}).title || '',
@@ -287,7 +315,7 @@ function headerFooterPanel(root) {
         runOp('header_footer', {
           texts: P.texts, family: P.family, bold: P.bold, size: Number(P.size) || 10, color: P.color,
           margin_top: mm(P.top), margin_bottom: mm(P.bottom), margin_side: mm(P.side), pages: P.pages || null,
-          start_number: P.start === '' ? null : Number(P.start), bates_prefix: P.prefix, bates_start: Number(P.bstart) || 1,
+          start_number: P.start === '' ? null : Number(P.start), bates_prefix: P.prefix, bates_start: P.bstart === '' || Number.isNaN(Number(P.bstart)) ? 1 : Number(P.bstart),
           bates_digits: Number(P.digits) || 6, bates_suffix: P.suffix,
         }, {
           busyText: 'Adding header & footer…',
@@ -365,7 +393,11 @@ function convertPanel(root) {
   dpiField.hidden = true;
   draw();
   root.append(title('Export this PDF as'), list, h('div', { style: { height: '12px' } }), field('Pages', pages), dpiField,
-    h('button', { class: 'btn primary block', onclick: () => exportFile({ format: fmt, pages: pages.value || null, dpi: Number(dpi.value) }, 'Converting…') }, icon('download'), 'Export'),
+    h('button', {
+      class: 'btn primary block', onclick: () => exportFile(fmt === 'pdf' && pages.value.trim()
+        ? { format: 'extract', pages: pages.value.trim() } // "PDF" + pages = just those pages
+        : { format: fmt, pages: pages.value || null, dpi: Number(dpi.value) }, 'Converting…'),
+    }, icon('download'), 'Export'),
     h('div', { style: { height: '12px' } }),
     callout('PDF → Word/Excel is <b>reconstruction</b>: a PDF stores positioned glyphs, so paragraphs, columns and tables are inferred from geometry. Complex layouts may need touch-ups.'),
     title('Pictures inside the PDF'),
@@ -557,8 +589,9 @@ function sigItem(s) {
         s.location ? [h('dt', {}, 'Location'), h('dd', {}, s.location)] : null,
         h('dt', {}, 'Integrity'), h('dd', {}, s.intact ? 'Hash matches signed bytes' : 'Modified!'),
         h('dt', {}, 'Identity'), h('dd', {}, s.trusted ? 'Trusted' : s.self_signed ? 'Self-signed, not trusted here' : 'Not trusted'),
-        h('dt', {}, 'Coverage'), h('dd', {}, s.coverage === 'ENTIRE_FILE' ? 'Whole document' : `Later changes: ${(s.modified_after_signing || '').toLowerCase().replace(/_/g, ' ')}`),
-        h('dt', {}, 'Format'), h('dd', {}, `${s.subfilter} · ${s.digest || ''}${s.timestamped ? ' · timestamped' : ''}`))));
+        s.error ? [h('dt', {}, 'Problem'), h('dd', {}, s.error)] : [
+          h('dt', {}, 'Coverage'), h('dd', {}, s.coverage === 'ENTIRE_FILE' ? 'Whole document' : `Later changes: ${(s.modified_after_signing || '').toLowerCase().replace(/_/g, ' ')}`),
+          h('dt', {}, 'Format'), h('dd', {}, [s.subfilter, s.digest, s.timestamped ? 'timestamped' : ''].filter(Boolean).join(' · ') || '—')])));
 }
 
 export async function createIdDialog() {
@@ -628,6 +661,7 @@ function protectPanel(root) {
         const restricted = Object.values(allow).some((v) => !v);
         if (!open.value && !restricted) return toast('Set an open password or restrict at least one permission.', 'error');
         const r = await exportFile({ format: 'protected', user_password: open.value, owner_password: owner.value, allow }, 'Encrypting…');
+        if (!r) return; // Save As was cancelled
         const gen = r.headers.get('X-Owner-Password');
         if (gen) modal({ title: 'Protected copy downloaded', body: h('div', {}, h('p', {}, 'A random permissions password was generated. Keep it if you ever need to change the restrictions:'), h('code', { style: { fontSize: '15px', userSelect: 'all' } }, gen)) });
         else toast('Protected copy downloaded', 'ok');

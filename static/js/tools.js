@@ -373,7 +373,7 @@ pagesEl.addEventListener('pointerdown', async (e) => {
       if (click) return;
       const scope = await chooseCropScope();
       if (!scope) return;
-      const pages = scope === 'all' ? null : scope === 'selected' ? [...state.selected] : [page];
+      const pages = scope === 'all' ? 'all' : scope === 'selected' ? [...state.selected] : [page];
       return runOp('crop', { page, rect, pages }, { busyText: 'Cropping…', success: 'Cropped' }).then(() => setTool('select'));
     }
     case 'sigfield': {

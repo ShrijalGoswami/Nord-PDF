@@ -115,7 +115,7 @@ launch instead.
 ### Tests
 
 ```powershell
-.\.venv\Scripts\python -m pytest                                   # 48 tests, temporary data folder
+.\.venv\Scripts\python -m pytest                                   # 54 tests, temporary data folder
 .\.venv\Scripts\python packaging\smoke_test_exe.py http://127.0.0.1:17999   # against a running NordPDF.exe --no-window --port 17999
 ```
 

@@ -6,7 +6,7 @@ import zipfile
 
 import pymupdf
 
-from .geometry import display_to_page, parse_pages
+from .geometry import display_to_pdf_user, parse_pages
 
 
 def rotate(doc: pymupdf.Document, pages, angle: int) -> None:
@@ -55,17 +55,25 @@ def insert_pdf(doc: pymupdf.Document, other_bytes: bytes, at: int | None = None)
     return n
 
 
-def crop(doc: pymupdf.Document, pages, rect, *, reference_page: int | None = None) -> None:
-    """Set the CropBox. Note: cropped-away content still exists in the file."""
+def crop(doc: pymupdf.Document, pages, rect) -> None:
+    """Set the CropBox to `rect`, given in display coordinates (the page as the user sees it).
+
+    Written straight into /CropBox in PDF user space, so it is right for pages that are already
+    cropped or whose MediaBox does not start at 0,0 (set_cropbox expects yet another space).
+    Note: cropped-away content still exists in the file.
+    """
     sel = parse_pages(pages, doc.page_count)
-    ref_page = doc[reference_page if reference_page is not None else sel[0]]
-    unrot = display_to_page(ref_page, rect)
-    for pno in sel:
+    boxes = []
+    for pno in sel:  # validate every page before changing any
         p = doc[pno]
-        r = unrot & p.mediabox  # clamp
-        if r.is_empty or r.width < 10 or r.height < 10:
+        x0, y0, x1, y1 = display_to_pdf_user(p, rect)
+        mb = p.mediabox  # PDF user space
+        x0, y0, x1, y1 = max(x0, mb.x0), max(y0, mb.y0), min(x1, mb.x1), min(y1, mb.y1)
+        if x1 - x0 < 10 or y1 - y0 < 10:
             raise ValueError("Crop area is too small.")
-        p.set_cropbox(r)
+        boxes.append((p, f"[{x0:.2f} {y0:.2f} {x1:.2f} {y1:.2f}]"))
+    for p, box in boxes:
+        doc.xref_set_key(p.xref, "CropBox", box)
 
 
 def merge(files: list[tuple[str, bytes]]) -> pymupdf.Document:

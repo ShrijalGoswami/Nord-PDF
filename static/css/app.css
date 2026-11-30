@@ -314,7 +314,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .img-meta b { color: var(--accent); }
 .img-meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .img-actions { position: absolute; top: 10px; right: 10px; display: none; gap: 3px; }
-.img-card:hover .img-actions { display: flex; }
+.img-card:hover .img-actions, .img-card:focus-within .img-actions { display: flex; }
 .img-actions button { width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: rgba(21, 23, 28, .82); color: #fff; }
 .img-actions svg { width: 15px; height: 15px; }
 .img-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 150px; border: 2px dashed #cfcac1; border-radius: 8px; background: transparent; color: var(--muted); font-weight: 600; font-size: 12.5px; }

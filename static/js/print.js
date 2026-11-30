@@ -80,7 +80,7 @@ export async function printPages(pages, annots = true) {
   }
 }
 
-function parseRange(text, n) {
+export function parseRange(text, n) {
   const out = new Set();
   for (const part of text.replace(/\s+/g, '').split(',')) {
     if (!part) continue;

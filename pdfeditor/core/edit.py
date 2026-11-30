@@ -212,9 +212,11 @@ def add_annotation(doc: pymupdf.Document, pno: int, kind: str, *, rect=None, poi
         annot.set_colors(stroke=rgb)
         annot.set_border(width=width)
     elif kind == "ink":
-        if not points or len(points) < 2:
+        # one stroke [[x, y], ...] or several [[[x, y], ...], ...] (what the Draw tool sends)
+        strokes = points if points and isinstance(points[0][0], (list, tuple)) else [points or []]
+        strokes = [s for s in strokes if len(s) >= 2]
+        if not strokes:
             raise ValueError("A drawing needs at least two points.")
-        strokes = points if isinstance(points[0][0], (list, tuple)) else [points]
         ink = [[tuple(display_point_to_page(page, p)) for p in s] for s in strokes]
         annot = page.add_ink_annot(ink)
         annot.set_colors(stroke=rgb)
