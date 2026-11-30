@@ -5,6 +5,6 @@ import shutil
 import tempfile
 
 _tmp = tempfile.mkdtemp(prefix="pdfeditor-test-")
-os.environ["PDFEDITOR_DATA"] = _tmp  # must be set before pdfeditor is imported
-os.environ["PDFEDITOR_TESTING"] = "1"  # let FastAPI's TestClient ("testserver" host) through the local-only guard
+os.environ["NORDPDF_DATA"] = _tmp  # must be set before pdfeditor is imported
+os.environ["NORDPDF_TESTING"] = "1"  # let FastAPI's TestClient ("testserver" host) through the local-only guard
 atexit.register(shutil.rmtree, _tmp, ignore_errors=True)

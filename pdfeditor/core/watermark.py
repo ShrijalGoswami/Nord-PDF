@@ -26,7 +26,7 @@ import pikepdf
 import pymupdf
 from pikepdf import Array, Dictionary, Name
 
-PIECE_KEY = Name("/PDFeditor_Watermark")
+PIECE_KEY = Name("/NordPDF_Watermark")
 
 _FONTS = {  # family, bold -> (PDF BaseFont, MuPDF metrics name)
     ("sans", False): ("Helvetica", "helv"), ("sans", True): ("Helvetica-Bold", "hebo"),

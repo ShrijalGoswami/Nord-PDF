@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PDFeditor</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%233457f5'/%3E%3Cpath d='M10 7h9l5 5v13H10z' fill='%23fff'/%3E%3Cpath d='M13 18h8M13 21h5' stroke='%233457f5' stroke-width='2'/%3E%3C/svg%3E">
+  <title>Nord PDF</title>
+  <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg">
   <link rel="stylesheet" href="/static/css/app.css">
 </head>
 <body>
@@ -73,9 +73,9 @@
 <section id="home" class="home" hidden>
   <div class="home-inner">
     <div class="brand-lg">
-      <span class="logo"><svg><use href="#i-file"/></svg></span>
+      <img class="logo" src="/static/img/logo.svg" alt="Nord PDF logo" width="64" height="64">
       <div>
-        <h1>PDFeditor</h1>
+        <h1>Nord PDF</h1>
         <p>Edit, convert, OCR, sign, watermark and protect PDFs on your own machine.</p>
       </div>
     </div>
@@ -94,7 +94,7 @@
     <div class="recent" id="recent"></div>
     <div class="desktop-tip" id="desktop-tip" hidden>
       <svg><use href="#i-file"/></svg>
-      <span>Open PDFs straight from File Explorer: right-click a PDF → <b>Open with → PDFeditor</b>, or drag files onto PDFeditor.exe.</span>
+      <span>Open PDFs straight from File Explorer: right-click a PDF → <b>Open with → Nord PDF</b>, or drag files onto NordPDF.exe.</span>
       <button class="btn" id="btn-default-app">Make default PDF app…</button>
     </div>
   </div>
@@ -104,6 +104,7 @@
 <section id="editor" class="editor" hidden>
   <header class="topbar">
     <div class="tb-left">
+      <img class="brand-mark" src="/static/img/logo.svg" alt="Nord PDF" width="26" height="26">
       <button class="icon-btn" id="btn-home" title="Close document"><svg><use href="#i-close-doc"/></svg></button>
       <div class="docname"><input id="docname" spellcheck="false" aria-label="File name"></div>
       <span class="badge badge-signed" id="badge-signed" hidden title="This document carries digital signatures"><svg><use href="#i-shield"/></svg>Signed</span>

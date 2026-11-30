@@ -562,7 +562,7 @@ function sigItem(s) {
 }
 
 export async function createIdDialog() {
-  const name = h('input', { type: 'text', placeholder: 'Full name', value: localStorage.getItem('pdfeditor.signer') || '' });
+  const name = h('input', { type: 'text', placeholder: 'Full name', value: localStorage.getItem('nordpdf.signer') || '' });
   const email = h('input', { type: 'email', placeholder: 'name@example.com' });
   const org = h('input', { type: 'text', placeholder: 'Organization (optional)' });
   const country = h('input', { type: 'text', placeholder: 'IN', maxlength: 2 });

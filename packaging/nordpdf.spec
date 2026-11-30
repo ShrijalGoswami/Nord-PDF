@@ -1,8 +1,8 @@
-# PyInstaller spec for PDFeditor  (build:  packaging\build_exe.bat)
+# PyInstaller spec for Nord PDF  (build:  packaging\build_exe.bat)
 # Produces the one-folder app. build_exe.bat then packs that folder into a single
-# self-extracting PDFeditor.exe (packaging/pack_single_exe.py + launcher.cs), which
+# self-extracting NordPDF.exe (packaging/pack_single_exe.py + launcher.cs), which
 # unpacks once instead of on every launch like PyInstaller's own --onefile mode.
-# Set PDFEDITOR_ONEFILE=1 to build PyInstaller's plain one-file variant instead.
+# Set NORDPDF_ONEFILE=1 to build PyInstaller's plain one-file variant instead.
 import os
 from pathlib import Path
 
@@ -43,12 +43,12 @@ a = Analysis(
 a.binaries = [b for b in a.binaries if "opencv_videoio_ffmpeg" not in b[0]]
 
 pyz = PYZ(a.pure)
-common = dict(name="PDFeditor", icon=str(ROOT / "packaging" / "pdfeditor.ico"),
+common = dict(name="NordPDF", icon=str(ROOT / "packaging" / "nordpdf.ico"),
               version=str(ROOT / "packaging" / "version_info.txt"),
               console=False,  # windowed app: no black console window
               upx=False)
-if os.environ.get("PDFEDITOR_ONEFILE"):
+if os.environ.get("NORDPDF_ONEFILE"):
     exe = EXE(pyz, a.scripts, a.binaries, a.datas, [], **common)
 else:
     exe = EXE(pyz, a.scripts, [], exclude_binaries=True, **common)
-    coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="PDFeditor")
+    coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="NordPDF")

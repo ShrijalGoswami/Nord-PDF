@@ -1,162 +1,184 @@
-# PDFeditor
+<p align="center">
+  <img src="packaging/nordpdf.png" width="112" alt="Nord PDF logo">
+</p>
 
-A local, Acrobat-style PDF studio that runs on your own machine. It edits text,
-converts to and from Office formats, runs OCR on scans, signs with real
-certificates, watermarks, redacts, protects and optimizes PDFs. It has a browser
-UI and a Python engine.
+<h1 align="center">Nord PDF</h1>
 
-> How the features work at the PDF-format level (content streams, ByteRange
-> signatures, invisible OCR text, watermark artifacts and so on) is explained in
-> **[docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)**.
+<p align="center">
+  <b>A free, offline PDF editor for Windows.</b><br>
+  Edit, convert, OCR, sign, watermark and protect PDFs on your own PC.<br>
+  No account, no subscription, no uploads: your files never leave your computer.
+</p>
 
-## Run it: the desktop app (no scripts)
+<p align="center">
+  <a href="https://github.com/ShrijalGoswami/Nord-PDF/releases/latest"><img alt="Download" src="https://img.shields.io/github/v/release/ShrijalGoswami/Nord-PDF?label=download&color=3457f5"></a>
+  <img alt="Windows 10 | 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20(64--bit)-1B2A55">
+  <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-2bb5a0"></a>
+</p>
 
-Double-click **`PDFeditor.exe`**. It's a single file with no installer and no
-Python needed, and it opens in its own window. Copy it anywhere: Desktop, a USB
-stick, or another Windows 10/11 PC.
+<p align="center">
+  <img src="docs/images/editor.png" width="900" alt="Nord PDF editor with an invoice open">
+</p>
 
-The exe (~180 MB) is not stored in this repository because of GitHub's file-size
-limit. To build it, install Python 3.11, then run **`packaging\build_exe.bat`**.
-It creates the virtual environment, installs everything, and writes
-`dist\PDFeditor.exe`.
+## Download
 
-* **First launch** of a new build shows a short *Setting up PDFeditor* progress
-  window. The exe checks its own integrity and unpacks the app once to
-  `%LOCALAPPDATA%\PDFeditor\app`. Later launches start right away. (PyInstaller's
-  usual one-file mode would unpack ~370 MB on *every* start instead.)
-* Your documents, history, Digital IDs and log are stored in
-  `%LOCALAPPDATA%\PDFeditor`.
-* On each start the exe adds itself, for your user account only, to *Open with*
-  for PDF files and to *Settings → Default apps*. To make it the default PDF
-  app, use the button on the home screen. Windows only lets the user change
-  defaults.
-* **Uninstall:** run `PDFeditor.exe --unregister` once, then delete the exe and
-  `%LOCALAPPDATA%\PDFeditor`.
-* The window uses Microsoft Edge WebView2, which is built into Windows 10/11.
-  If it's missing, the app opens in your default browser instead.
-* To rebuild after changing the code, run `packaging\build_exe.bat`.
+1. Open **[Releases](https://github.com/ShrijalGoswami/Nord-PDF/releases/latest)** and download
+   `NordPDF-v…-Windows-x64.zip`.
+2. Extract the ZIP (right-click → *Extract All*) and double-click **`NordPDF.exe`**.
 
-## Run it from source (developers)
+No installer and no Python needed. It's a single file you can keep anywhere: Desktop, a USB stick,
+another PC.
+
+* **First launch** shows *Setting up Nord PDF* for about 10 seconds while the app unpacks
+  itself once. After that it opens in about 2 seconds.
+* **"Windows protected your PC"?** The app isn't code-signed yet, so SmartScreen may warn the
+  first time. Click **More info → Run anyway**. The complete source code is in this repository.
+* **Requirements:** Windows 10 or 11 (64-bit). The window uses Microsoft Edge WebView2, which is
+  built into Windows. Converting Word, Excel or PowerPoint files to PDF needs Microsoft Office
+  or LibreOffice.
+
+## Features
+
+| Feature | What you can do |
+|---|---|
+| **Edit** | Change existing text in place, keeping the box, size, colour and line spacing. Move, resize, replace or delete existing images. Add text, images and shapes |
+| **Comment** | Highlight, underline, strike-out, sticky notes, text boxes, rectangles, ellipses, freehand drawing. Edit, delete or flatten them |
+| **Organize pages** | Drag thumbnails to reorder; rotate, delete, duplicate, insert blank pages, insert pages from another PDF, extract, split, merge, crop |
+| **Convert** | PDF → Word, Excel, PNG/JPG, text, HTML, Markdown · Word, Excel, PowerPoint, HTML, text → PDF |
+| **Images ↔ PDF** | Turn photos, scans and screenshots into a PDF (reorder, rotate, page size, margins, auto-rotates phone photos), or extract the images inside a PDF at full quality |
+| **OCR** | Makes scanned pages searchable and selectable, offline |
+| **Fill & Sign** | Draw, type or upload your signature and place it; fill in form fields |
+| **Digital signatures** | Create or import a Digital ID (certificate) and sign with tamper-evident PAdES signatures; check who signed and whether the file changed afterwards |
+| **Watermark** | Text or image watermarks: opacity, rotation, position, tiled, in front of or behind the content. Can also remove watermarks |
+| **Header & footer** | Page numbers ("Page 1 of 12"), dates, file name and **Bates numbering** in six positions |
+| **Redact** | Permanently *remove* (not just cover) sensitive text and images; find and redact words; sanitize hidden data |
+| **Protect** | AES-256 password and permission restrictions (printing, copying, editing) |
+| **Reduce file size** | Compress images, subset fonts, Fast Web View |
+| **Print** | All, current, selected or custom pages, with or without comments, via the normal Windows print dialog |
+| **Everyday** | Search, unlimited undo/redo with full version history, document properties, bookmarks, password-protected files |
+| **Windows integration** | Double-click a PDF or use *Open with → Nord PDF*; drag files onto the app; one window for all your files |
+
+<p align="center">
+  <img src="docs/images/home.png" width="640" alt="Nord PDF home screen">
+</p>
+
+**Keyboard shortcuts:** `V` select · `E` edit · `T` add text · `H` highlight · `N` note ·
+`D` draw · `R` redact · `S` sign · `Ctrl+Z` / `Ctrl+Y` undo/redo · `Ctrl+F` find ·
+`Ctrl+P` print · `Ctrl+O` open · `Ctrl+S` save a copy · `Ctrl` `+` `−` `0` zoom · `Esc` back to Select
+
+## Using Nord PDF
+
+* **Open PDFs from File Explorer:** right-click a PDF → *Open with → Nord PDF*, or drag files onto
+  `NordPDF.exe`. To make it your default PDF app, click *Make default PDF app…* on the home screen.
+* **Your data:** open documents, edit history, Digital IDs and the log are kept in
+  `%LOCALAPPDATA%\NordPDF`. Nothing is sent anywhere. The app works without internet; the only
+  network feature is an optional signature timestamp server that you configure yourself.
+* **Saving:** every change creates a new version you can undo. Use **Download** (`Ctrl+S`) to
+  save the edited PDF wherever you like.
+* **Uninstall:** run `NordPDF.exe --unregister` once (removes it from *Open with*), then delete
+  `NordPDF.exe` and the folder `%LOCALAPPDATA%\NordPDF`.
+
+## How it works
+
+Every feature maps to a part of the PDF standard: content streams, annotations, incremental
+updates, `/ByteRange` signatures, invisible OCR text, `/Artifact` watermarks and more.
+**[docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)** explains each mechanism and where it lives in
+the code.
+
+## For developers
+
+### Run from source
+
+Requires Python 3.11 on Windows.
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\pip install -r requirements.txt
-.\.venv\Scripts\python run.py            # opens http://127.0.0.1:8765 in the browser
-.\.venv\Scripts\python desktop.py        # or: the same native window the .exe uses
+.\.venv\Scripts\python desktop.py        # the native window, like NordPDF.exe
+.\.venv\Scripts\python run.py            # or: the UI in your browser at http://127.0.0.1:8765
 ```
 
-Options: `--port 9000`, `--no-browser`, `--host 0.0.0.0` (LAN access; there is no
-login, so only use this on a trusted network).
-A demo file is generated with `python samples/make_samples.py`. It produces an
-invoice page plus a scanned page that you can OCR.
+`python samples/make_samples.py` creates a demo invoice with images and a scanned page to try OCR on.
 
-## Features
-
-| Area | What you can do |
-|---|---|
-| **Edit** | Edit existing text in place (same box, font size, colour and line spacing; closest standard font). Select existing images to move, resize, replace or delete them. Add text, images and shapes |
-| **Header & footer** | Page numbers ("Page 1 of N"), dates, file name, title, and Bates numbering (ACME000017…) in six positions, with custom start number, pages, font and margins. Removable later |
-| **Print** | Print all, current, selected or custom pages, with or without comments, through the normal Windows print dialog (vector quality) |
-| **Open from Windows** | Double-click a PDF, use *Open with → PDFeditor*, or drag files onto the exe. A second file opens in the already-running window. *Make default PDF app…* opens Windows Settings |
-| **Comment** | Highlight, underline, strike-out, sticky notes, text boxes, rectangles, ellipses, freehand drawing; edit, delete or flatten them |
-| **Organize** | Thumbnails with drag-to-reorder, rotate, delete, duplicate, insert blank, insert pages from a PDF, insert images as pages, extract, split, merge, crop |
-| **Images → PDF** | Photos, scans, screenshots: reorder, rotate, remove; page size (fit to image, A4, Letter, Legal, A3, A5), orientation, margins; EXIF auto-rotation, multi-page TIFF |
-| **Extract images** | Save the pictures embedded in the PDF at full resolution. JPEGs are copied byte for byte. Transparency, CMYK, JPEG 2000 and inline images are handled. Filter by page and size, pick which images to save, or get them all as PNG or JPEG |
-| **Convert** | PDF → Word, Excel, PNG/JPG, text, HTML, Markdown. Word, Excel or PowerPoint → PDF (through installed MS Office or LibreOffice). HTML or text → PDF |
-| **OCR** | Makes scanned pages searchable and selectable with an invisible text layer. RapidOCR is built in; Tesseract is used if installed |
-| **Fill & Sign** | Draw, type or upload a signature and place it; fill form fields |
-| **Digital signatures** | Create a self-signed Digital ID (RSA-2048, X.509, PKCS #12) or import a `.pfx`. PAdES signing with a visible appearance, optional timestamp and certify mode. Validates integrity, trust, coverage and changes after signing |
-| **Watermark** | Text or image, opacity, rotation, centre, top, bottom or tiled, in front or behind; remove watermarks (also standard ones made by other tools) |
-| **Redact** | Mark areas or find and redact terms. Content is *removed*, not covered. Sanitize removes hidden data |
-| **Protect** | AES-256 open password plus permission restrictions |
-| **Optimize** | Image downsampling, font subsetting, object streams, Fast Web View |
-| **Other** | Search, unlimited undo/redo and version history, properties/metadata, bookmarks, password-protected input files |
-
-Keyboard: `V` select · `E` edit text · `T` add text · `H` highlight · `N` note ·
-`D` draw · `R` redact · `S` sign · `Ctrl+Z / Ctrl+Y` undo/redo · `Ctrl+F` find ·
-`Ctrl+S` download · `Ctrl +/-/0` zoom · `Esc` back to Select.
-
-## Architecture
-
-```
-desktop.py                PDFeditor.exe entry: engine thread + native WebView2 window + Save-As bridge
-run.py                    developer entry: starts the server, opens the browser
-packaging/                PyInstaller spec, icon, version info, build_exe.bat,
-                          launcher.cs + pack_single_exe.py (single-file self-extracting exe)
-pdfeditor/
-  app.py                  FastAPI: documents, page images, operations, exports, Digital IDs
-  workspace.py            each document = immutable versions v0.pdf, v1.pdf ... (undo/redo);
-                          incremental saves once a document is signed
-  core/
-    geometry.py           display-space <-> PDF-space coordinates (/Rotate, MediaBox)
-    render.py             page PNGs, text blocks, search, annotations
-    edit.py               edit/add text, images, shapes, comments, redaction
-    pages.py              rotate, reorder, insert, crop, merge, split, extract
-    watermark.py          Form XObject + ExtGState + /Artifact /Watermark marked content (pikepdf)
-    ocr.py                OCR engines + invisible text layer (render mode 3)
-    sign.py               Fill & Sign, Digital IDs, PAdES signing and validation (pyHanko)
-    convert.py            PDF <-> Word/Excel/images/text/HTML/Markdown, Office/images -> PDF
-    images.py             extract embedded images (dedupe, SMask alpha, CMYK, JPX, inline)
-    imageedit.py          move/resize/replace/delete image placements (content-stream CTM surgery)
-    headerfooter.py       headers, footers, page numbers, Bates (/Artifact /Header /Footer)
-    security.py           AES-256 protect, optimize, sanitize, metadata
-    forms.py              AcroForm fields
-static/                   the web UI (plain ES modules, no build step)
-tests/                    engine, API and images-to-PDF tests
-docs/HOW_IT_WORKS.md      how Acrobat-style features work, mapped to this code
-```
-
-The browser never parses PDFs. The server renders pages to PNG, and every edit
-is an operation (`POST /api/documents/{id}/ops/{name}`) that writes a new file
-version. That keeps the UI simple and gives undo, redo and history for free.
-
-## Tests
+### Build NordPDF.exe
 
 ```powershell
-.\.venv\Scripts\python -m pytest
+packaging\build_exe.bat
 ```
 
-48 tests cover text editing (including rotated pages), annotations, redaction,
-page operations, watermark add and remove, OCR, digital signatures surviving
-incremental edits, every export format, a Word round trip, encryption,
-optimization, forms, images to PDF (EXIF, sizes, TIFF), image extraction
-(dedupe, alpha, CMYK, JPEG 2000, inline), the HTTP API, and the desktop Save-As
-bridge. Tests use a temporary data folder.
+This writes `dist\NordPDF.exe`, a single self-extracting file. PyInstaller bundles the app into a
+folder, which is zipped and appended to a ~30 KB C# launcher (`packaging/launcher.cs`, compiled
+with the C# compiler built into Windows). The launcher verifies and unpacks it once per version
+to `%LOCALAPPDATA%\NordPDF\app`. PyInstaller's own one-file mode unpacks ~370 MB on *every*
+launch instead.
 
-## Optional extras
+### Tests
 
-* **Tesseract OCR** (better accuracy, 100+ languages):
-  `winget install UB-Mannheim.TesseractOCR`. It's detected automatically.
-  Set `TESSERACT_CMD` if it's in an unusual location.
-* **LibreOffice**: used for Office→PDF when Microsoft Office isn't installed.
-* `PDFEDITOR_DATA=<folder>` changes where documents and Digital IDs are stored
-  (default `./data`).
+```powershell
+.\.venv\Scripts\python -m pytest                                   # 48 tests, temporary data folder
+.\.venv\Scripts\python packaging\smoke_test_exe.py http://127.0.0.1:17999   # against a running NordPDF.exe --no-window --port 17999
+```
+
+### Project structure
+
+```
+desktop.py              app entry: engine thread, native WebView2 window, Save-As bridge, single instance
+run.py                  developer entry: server + browser
+pdfeditor/
+  app.py                FastAPI: documents, page images, operations, exports, Digital IDs, local-only guard
+  workspace.py          each document = immutable versions (undo/redo); incremental saves once signed
+  core/
+    render.py           page images, text blocks, search, annotations
+    edit.py             edit/add text, images, shapes, comments, redaction
+    imageedit.py        move/resize/replace/delete images already on a page
+    pages.py            rotate, reorder, insert, crop, merge, split, extract
+    watermark.py        watermarks (Form XObject + /Artifact /Watermark)
+    headerfooter.py     headers, footers, page numbers, Bates numbering
+    ocr.py              OCR engines + invisible text layer
+    sign.py             Fill & Sign, Digital IDs, PAdES signing and validation
+    convert.py          PDF <-> Word/Excel/images/text/HTML/Markdown, Office/images -> PDF
+    images.py           extract embedded images
+    security.py         AES-256 protection, optimization, sanitizing, metadata
+    forms.py            form fields
+    geometry.py         display <-> PDF coordinates (rotation, MediaBox)
+static/                 the UI (plain HTML/CSS/JS modules, no build step)
+packaging/              PyInstaller spec, launcher, icon, build script, release files
+tests/                  pytest suite
+docs/                   HOW_IT_WORKS.md and screenshots
+```
+
+The UI never parses PDFs itself. The engine renders pages, and every edit is an operation that
+writes a new version of the file. The engine answers only `127.0.0.1` requests from its own pages:
+Host and Origin checks block other websites and DNS-rebinding tricks.
+
+### Optional extras
+
+* **Tesseract OCR** for more languages and better accuracy:
+  `winget install UB-Mannheim.TesseractOCR`. It's detected automatically (set `TESSERACT_CMD` if it's
+  installed somewhere unusual). The built-in engine covers English and Chinese.
+* **LibreOffice** is used for Office → PDF when Microsoft Office isn't installed.
+* `NORDPDF_DATA=<folder>` changes where documents and Digital IDs are stored.
 
 ## Limitations
 
-* Edited and added text uses the standard PDF fonts (Helvetica, Times, Courier)
-  or a system Unicode font. Embedded subset fonts usually lack the new glyphs.
-  Acrobat substitutes fonts in the same situation.
-* PDF → Word/Excel is layout reconstruction, so complex layouts may need
-  touch-ups.
-* Self-signed Digital IDs are cryptographically valid, but other people see the
-  identity as untrusted until they trust your certificate (export the `.cer`
-  from the Digital signature panel). Use a CA-issued ID for public trust.
-* It's a single-user local app with no login. The engine only answers requests
-  for `127.0.0.1`/`localhost` from its own pages. Host and Origin checks block
-  other websites and DNS-rebinding tricks. Don't expose it to the internet.
-* `data/` holds your documents and your Digital IDs' private keys. Keep it out of
-  version control (it's in `.gitignore`).
+* Edited and added text uses the standard PDF fonts (Helvetica, Times, Courier) or a system
+  Unicode font. PDFs usually embed only the letters they already use, so a different but similar
+  font is substituted, as Acrobat also does.
+* PDF → Word/Excel rebuilds the layout from positioned text, so complex layouts may need touch-ups.
+* Self-signed Digital IDs produce valid signatures, but other people see the signer as untrusted
+  until they trust your certificate (export it from the *Digital signature* panel). Use an ID from
+  a certificate authority for public trust.
+* Windows only for now (the engine is cross-platform Python; the desktop packaging is Windows-specific).
 
 ## License
 
 Copyright (C) 2026 Shrijal Goswami
 
-PDFeditor is free software. You can redistribute it and/or modify it under
-the terms of the **GNU Affero General Public License v3.0**, as published by the
-Free Software Foundation. See [LICENSE](LICENSE).
+Nord PDF is free software: you can redistribute it and/or modify it under the terms of the
+**GNU Affero General Public License v3.0** as published by the Free Software Foundation. See
+[LICENSE](LICENSE).
 
 It's built on PyMuPDF/MuPDF (AGPL-3.0) and other open-source libraries; see
-[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Under the AGPL, anyone who
-distributes a modified version, or lets people use it over a network, must make
-its source code available under the same license.
+[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Under the AGPL, anyone who distributes a
+modified version, or offers it to users over a network, must share that version's source code
+under the same license.

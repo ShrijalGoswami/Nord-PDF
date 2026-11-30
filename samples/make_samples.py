@@ -1,4 +1,4 @@
-"""Generate demo PDFs for trying out PDFeditor:  python samples/make_samples.py"""
+"""Generate demo PDFs for trying out Nord PDF:  python samples/make_samples.py"""
 from pathlib import Path
 
 import pymupdf
@@ -84,7 +84,7 @@ def invoice() -> pymupdf.Document:
     pix = t.get_pixmap(dpi=150, colorspace=pymupdf.csGRAY)
     p2 = doc.new_page(width=595, height=842)
     p2.insert_image(p2.rect, pixmap=pix)
-    doc.set_metadata({"title": "Invoice INV-2026-0147", "author": "Northwind Supplies", "creator": "PDFeditor sample"})
+    doc.set_metadata({"title": "Invoice INV-2026-0147", "author": "Northwind Supplies", "creator": "Nord PDF sample"})
     return doc
 
 

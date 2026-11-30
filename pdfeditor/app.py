@@ -29,7 +29,7 @@ log = logging.getLogger("pdfeditor")
 STATIC = ROOT / "static"
 MAX_UPLOAD = 200 * 1024 * 1024
 
-app = FastAPI(title="PDFeditor", version="1.0")
+app = FastAPI(title="Nord PDF", version="1.0")
 
 _LOCAL_HOSTS = {"127.0.0.1", "localhost", "[::1]", "::1"}
 
@@ -41,10 +41,10 @@ async def local_only(request: Request, call_next):
     * Host check  -> blocks DNS-rebinding (a website pointing its domain at 127.0.0.1)
     * Origin check -> blocks other websites from POSTing to the local API (CSRF)
     """
-    if not os.environ.get("PDFEDITOR_ALLOW_REMOTE"):
+    if not os.environ.get("NORDPDF_ALLOW_REMOTE"):
         host = request.headers.get("host", "")
         hostname = host.rsplit(":", 1)[0] if not host.endswith("]") else host
-        allowed = _LOCAL_HOSTS | ({"testserver"} if os.environ.get("PDFEDITOR_TESTING") else set())
+        allowed = _LOCAL_HOSTS | ({"testserver"} if os.environ.get("NORDPDF_TESTING") else set())
         if hostname not in allowed:
             return JSONResponse({"error": "Forbidden host", "code": "forbidden"}, status_code=403)
         origin = request.headers.get("origin")
@@ -129,7 +129,7 @@ LAST_PING = {"t": 0.0}  # the desktop launcher's browser fallback exits when the
 @app.get("/api/health")
 def health():
     from . import __version__
-    return {"app": "PDFeditor", "version": __version__}
+    return {"app": "Nord PDF", "version": __version__}
 
 
 @app.get("/api/ping")
@@ -175,7 +175,7 @@ async def upload_document(file: UploadFile = File(...), password: str = Form("")
 
 
 # --------------------------------------------------------------------------- files opened from Windows
-# PDFeditor.exe "C:\...\file.pdf" (double-click, Open with, drag onto the icon). The desktop
+# NordPDF.exe "C:\...\file.pdf" (double-click, Open with, drag onto the icon). The desktop
 # process registers the path here and hands the page an unguessable token; HTTP callers can
 # only open paths that were registered this way - never an arbitrary path from a request.
 LAUNCH_FILES: dict[str, str] = {}
@@ -211,7 +211,7 @@ def open_launch_file(token: str, password: str = Form("")):
 
 @app.post("/api/instance/open")
 def instance_open(request: Request, body: dict = Body(default={})):
-    """A second PDFeditor.exe (e.g. another PDF double-clicked) hands its files to this one."""
+    """A second NordPDF.exe (e.g. another PDF double-clicked) hands its files to this one."""
     secret = INSTANCE["token"]
     if not secret or not secrets.compare_digest(request.headers.get("x-instance-token", ""), secret):
         raise PermissionError("Not allowed.")

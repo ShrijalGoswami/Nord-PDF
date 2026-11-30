@@ -126,4 +126,4 @@ def test_create_and_merge():
                                                    ("files", ("b.pdf", make_doc(n_pages=1), "application/pdf"))])
     assert r.json()["page_count"] == 3
     r = client.get("/")
-    assert r.status_code == 200 and b"PDFeditor" in r.content
+    assert r.status_code == 200 and b"Nord PDF" in r.content

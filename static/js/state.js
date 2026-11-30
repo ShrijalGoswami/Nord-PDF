@@ -38,7 +38,7 @@ export function setDoc(doc) {
     if (!prev || prev.id !== doc.id) state.selImage = null;
   }
   if (doc) {
-    localStorage.setItem('pdfeditor.last', doc.id);
+    localStorage.setItem('nordpdf.last', doc.id);
     rememberRecent(doc);
     if (state.current >= doc.page_count) state.current = doc.page_count - 1;
     state.selected = new Set([...state.selected].filter((p) => p < doc.page_count));
@@ -49,9 +49,9 @@ export function setDoc(doc) {
 
 function rememberRecent(doc) {
   try {
-    const list = JSON.parse(localStorage.getItem('pdfeditor.recent') || '[]').filter((r) => r.id !== doc.id);
+    const list = JSON.parse(localStorage.getItem('nordpdf.recent') || '[]').filter((r) => r.id !== doc.id);
     list.unshift({ id: doc.id, filename: doc.filename, pages: doc.page_count, time: Date.now() });
-    localStorage.setItem('pdfeditor.recent', JSON.stringify(list.slice(0, 8)));
+    localStorage.setItem('nordpdf.recent', JSON.stringify(list.slice(0, 8)));
   } catch { /* ignore */ }
 }
 
@@ -80,7 +80,7 @@ export async function runOp(name, body = {}, { busyText = 'Working…', success 
   }
 }
 
-// In the desktop app (PDFeditor.exe) the page runs inside a native window: files are
+// In the desktop app (NordPDF.exe) the page runs inside a native window: files are
 // saved through a native "Save As" dialog by the Python side (window.pywebview.api).
 export const isDesktop = () => !!(window.pywebview && window.pywebview.api && window.pywebview.api.save_download);
 

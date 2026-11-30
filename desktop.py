@@ -1,13 +1,13 @@
-"""PDFeditor desktop launcher - the entry point of PDFeditor.exe.
+"""Nord PDF desktop launcher - the entry point of NordPDF.exe.
 
 Starts the PDF engine (FastAPI on 127.0.0.1) in a background thread and shows the UI
 in a native window (Microsoft Edge WebView2, built into Windows 10/11). Closing the
 window stops everything. If WebView2 is unavailable it falls back to the default
 browser and exits once the browser tab has been closed for a while.
 
-Data lives in %LOCALAPPDATA%\\PDFeditor (documents, version history, Digital IDs, log).
+Data lives in %LOCALAPPDATA%\\NordPDF (documents, version history, Digital IDs, log).
 
-Usage:  PDFeditor.exe [file.pdf ...]       (Windows passes the file for double-click / Open with)
+Usage:  NordPDF.exe [file.pdf ...]       (Windows passes the file for double-click / Open with)
 Options (mostly for testing):  --no-window  --port N
 """
 from __future__ import annotations
@@ -28,7 +28,9 @@ import webbrowser
 from pathlib import Path
 from urllib.parse import unquote
 
-APP_NAME = "PDFeditor"
+APP_NAME = "Nord PDF"  # shown to people (window title, dialogs)
+APP_ID = "NordPDF"     # used where spaces don't belong (folders, Windows registration)
+LEGACY_ID = "PDF" + "editor"  # the app's previous name: its data is migrated once
 PREFERRED_PORT = 17865  # fixed port => the window keeps its saved settings between launches
 log = logging.getLogger("pdfeditor.desktop")
 
@@ -38,18 +40,32 @@ def is_frozen() -> bool:
 
 
 def app_home() -> Path:
-    if os.environ.get("PDFEDITOR_DATA"):
-        return Path(os.environ["PDFEDITOR_DATA"]).parent
+    if os.environ.get("NORDPDF_DATA"):
+        return Path(os.environ["NORDPDF_DATA"]).parent
     if is_frozen():
-        return Path(os.environ.get("LOCALAPPDATA") or Path.home()) / APP_NAME
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home()) / APP_ID
     return Path(__file__).resolve().parent
+
+
+def migrate_legacy_data(home: Path) -> None:
+    """Copy documents and Digital IDs from the app's previous name (first run only)."""
+    if not is_frozen() or os.environ.get("NORDPDF_DATA") or (home / "data").exists():
+        return
+    old = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / LEGACY_ID / "data"
+    if old.is_dir():
+        import shutil
+        try:
+            shutil.copytree(old, home / "data")
+        except Exception:
+            pass  # never block start-up; the old folder stays untouched either way
 
 
 def setup() -> Path:
     home = app_home()
-    os.environ.setdefault("PDFEDITOR_DATA", str(home / "data"))
-    Path(os.environ["PDFEDITOR_DATA"]).mkdir(parents=True, exist_ok=True)
-    logfile = home / "pdfeditor.log"
+    migrate_legacy_data(home)
+    os.environ.setdefault("NORDPDF_DATA", str(home / "data"))
+    Path(os.environ["NORDPDF_DATA"]).mkdir(parents=True, exist_ok=True)
+    logfile = home / "nordpdf.log"
     # A windowed .exe has no console: stdout/stderr are None and libraries that print would crash.
     if sys.stdout is None or sys.stderr is None:
         stream = open(logfile, "a", encoding="utf-8", buffering=1)
@@ -86,7 +102,7 @@ def start_server(port: int):
     deadline = time.time() + 60
     while not server.started:
         if not thread.is_alive() or time.time() > deadline:
-            raise RuntimeError("The PDF engine failed to start; see pdfeditor.log")
+            raise RuntimeError("The PDF engine failed to start; see nordpdf.log")
         time.sleep(0.05)
     return server, thread
 
@@ -145,10 +161,10 @@ class Bridge:
                 "headers": {k: v for k, v in headers.items() if k.startswith("x-")}}
 
     def open_default_apps(self):
-        """Windows Settings page where the user can make PDFeditor the default PDF app
+        """Windows Settings page where the user can make Nord PDF the default PDF app
         (Windows only lets the user change defaults, not apps themselves)."""
         try:
-            os.startfile("ms-settings:defaultapps?registeredAppUser=PDFeditor")  # noqa: S606
+            os.startfile("ms-settings:defaultapps?registeredAppUser=NordPDF")  # noqa: S606
         except OSError:
             os.startfile("ms-settings:defaultapps")  # noqa: S606
         return True
@@ -174,17 +190,17 @@ def run_window(url: str, home: Path) -> None:
 
     from pdfeditor.app import INSTANCE
 
-    def on_open(tokens: list[str]) -> None:  # files forwarded by a second PDFeditor.exe
+    def on_open(tokens: list[str]) -> None:  # files forwarded by a second NordPDF.exe
         def work():
             bring_to_front()
             if tokens:  # fire-and-forget: opening may show a password prompt
                 window.evaluate_js(
-                    f"setTimeout(() => window.PDFeditorLaunch && window.PDFeditorLaunch({json.dumps(tokens)}), 0); true")
+                    f"setTimeout(() => window.NordPDFLaunch && window.NordPDFLaunch({json.dumps(tokens)}), 0); true")
         threading.Thread(target=work, daemon=True).start()
 
     INSTANCE["on_open"] = on_open
     webview.start(gui="edgechromium", private_mode=False, storage_path=str(home / "webview"),
-                  debug=bool(os.environ.get("PDFEDITOR_DEBUG")))
+                  debug=bool(os.environ.get("NORDPDF_DEBUG")))
 
 
 def run_browser(url: str) -> None:
@@ -201,14 +217,14 @@ def run_browser(url: str) -> None:
 
 
 # ------------------------------------------------------------------ single instance
-# The first PDFeditor writes instance.json {port, token}. When another PDF is double-clicked
+# The first Nord PDF writes instance.json {port, token}. When another PDF is double-clicked
 # while it runs, the new process hands the path to the running window and exits.
 def instance_file(home: Path) -> Path:
     return home / "instance.json"
 
 
 def forward_to_running(home: Path, paths: list[str]) -> bool:
-    """True if a running PDFeditor accepted the files (this process should then exit)."""
+    """True if a running Nord PDF accepted the files (this process should then exit)."""
     try:
         info = json.loads(instance_file(home).read_text("utf-8"))
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -277,16 +293,16 @@ def main() -> None:
     home = setup()
     files = [str(Path(f).resolve()) for f in args.files if Path(f).is_file()]
     if not args.no_window and forward_to_running(home, files):
-        log.info("handed %d file(s) to the running PDFeditor", len(files))
+        log.info("handed %d file(s) to the running Nord PDF", len(files))
         return
     port = args.port or free_port(PREFERRED_PORT)
     url = f"http://127.0.0.1:{port}/"
-    log.info("starting %s on %s (data: %s)", APP_NAME, url, os.environ["PDFEDITOR_DATA"])
+    log.info("starting %s on %s (data: %s)", APP_NAME, url, os.environ["NORDPDF_DATA"])
     try:
         server, thread = start_server(port)
     except Exception:
         log.exception("engine failed to start")
-        _error_box("PDFeditor could not start its PDF engine.\n\nDetails are in:\n" + str(home / "pdfeditor.log"))
+        _error_box("Nord PDF could not start its PDF engine.\n\nDetails are in:\n" + str(home / "nordpdf.log"))
         return
     from pdfeditor.app import INSTANCE, register_launch_file
 

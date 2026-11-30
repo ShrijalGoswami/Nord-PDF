@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1B2A55"/>
+      <stop offset="1" stop-color="#3457F5"/>
+    </linearGradient>
+    <linearGradient id="ink" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1B2A55"/>
+      <stop offset="1" stop-color="#3457F5"/>
+    </linearGradient>
+  </defs>
+  <!-- tile -->
+  <rect x="0" y="0" width="64" height="64" rx="15" fill="url(#tile)"/>
+  <!-- page with its top-right corner cut away -->
+  <path d="M20 11 H38 L47 20 V50 Q47 53 44 53 H20 Q17 53 17 50 V14 Q17 11 20 11 Z" fill="#FFFFFF"/>
+  <path d="M38 11 V20 H47 Z" fill="#C9D5FF"/>
+  <!-- the N -->
+  <path d="M22.5 46 V25 H27.5 L36.5 37.6 V25 H41.5 V46 H36.5 L27.5 33.4 V46 Z" fill="url(#ink)"/>
+  <!-- north star -->
+  <path d="M50 3.5 L51.9 10.1 L58.5 12 L51.9 13.9 L50 20.5 L48.1 13.9 L41.5 12 L48.1 10.1 Z" fill="#7FE6D6"/>
+</svg>

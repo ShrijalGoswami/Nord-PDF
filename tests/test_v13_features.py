@@ -221,7 +221,7 @@ def test_static_files_are_revalidated():
     # the desktop window keeps its browser cache between versions: UI code must never go stale
     r = client.get("/static/js/main.js")
     assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
-    assert "window.PDFeditorLaunch" in r.text and "async function history(" not in r.text
+    assert "window.NordPDFLaunch" in r.text and "async function history(" not in r.text
 
 
 def test_local_only_guard():

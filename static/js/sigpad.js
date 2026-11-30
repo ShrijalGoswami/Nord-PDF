@@ -2,7 +2,7 @@
 // Produces a trimmed transparent PNG data URL, remembered in localStorage.
 import { h, modal, pickFiles, readAsDataURL, segmented, toast } from './ui.js';
 
-const KEY = 'pdfeditor.signature';
+const KEY = 'nordpdf.signature';
 const FONTS = ['Segoe Script', 'Ink Free', 'Lucida Handwriting', 'Brush Script MT', 'Gabriola', 'cursive'];
 
 export const getSignature = () => localStorage.getItem(KEY);
@@ -74,7 +74,7 @@ function drawPane(stateRef) {
 }
 
 function typePane(stateRef) {
-  const input = h('input', { type: 'text', placeholder: 'Type your name', value: localStorage.getItem('pdfeditor.signer') || '' });
+  const input = h('input', { type: 'text', placeholder: 'Type your name', value: localStorage.getItem('nordpdf.signer') || '' });
   const preview = h('div', { class: 'sig-typed' });
   let font = FONTS[0];
   const fonts = h('div', { class: 'sig-fonts' });
@@ -91,7 +91,7 @@ function typePane(stateRef) {
   const get = () => {
     const text = input.value.trim();
     if (!text) return null;
-    localStorage.setItem('pdfeditor.signer', text);
+    localStorage.setItem('nordpdf.signer', text);
     const c = document.createElement('canvas');
     c.width = 1400; c.height = 360;
     const ctx = c.getContext('2d');

@@ -41,7 +41,7 @@ def _upload(base: str) -> str:
 
 
 def test_engine_health(engine):
-    assert json.loads(urllib.request.urlopen(engine + "/api/health").read())["app"] == "PDFeditor"
+    assert json.loads(urllib.request.urlopen(engine + "/api/health").read())["app"] == "Nord PDF"
 
 
 def test_bridge_saves_export(engine, tmp_path):

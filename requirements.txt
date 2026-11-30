@@ -22,7 +22,7 @@ fastapi>=0.115
 uvicorn[standard]>=0.30
 python-multipart>=0.0.9
 
-# Desktop app (PDFeditor.exe): native window + packaging
+# Desktop app (NordPDF.exe): native window + packaging
 pywebview>=5.0; sys_platform == "win32"
 pyinstaller>=6.0
 

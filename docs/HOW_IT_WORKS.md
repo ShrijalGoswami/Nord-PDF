@@ -205,7 +205,7 @@ at the visual bottom. *Implementation:* `core/headerfooter.py`.
 ## 6b. Printing
 
 A PDF viewer prints by sending each page to the printer driver. Vector text and
-graphics stay vector, which is why printed PDFs are sharp. PDFeditor builds a PDF
+graphics stay vector, which is why printed PDFs are sharp. Nord PDF builds a PDF
 of the chosen pages, with or without comments (`GET /api/documents/{id}/print`),
 and hands it to the Chromium/WebView2 PDF engine, which opens the standard
 Windows print dialog. If no PDF engine is available, it falls back to printing

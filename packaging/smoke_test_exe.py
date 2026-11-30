@@ -1,6 +1,6 @@
-"""Smoke-test a running PDFeditor engine (e.g. the built .exe):
+"""Smoke-test a running Nord PDF engine (e.g. the built .exe):
 
-    dist\\PDFeditor\\PDFeditor.exe --no-window --port 17999      (with PDFEDITOR_DATA set to a temp folder)
+    dist\\Nord PDF\\NordPDF.exe --no-window --port 17999      (with NORDPDF_DATA set to a temp folder)
     python packaging\\smoke_test_exe.py http://127.0.0.1:17999
 
 Exercises every bundled engine: MuPDF, pikepdf, pdf2docx, openpyxl, RapidOCR (ONNX models),
@@ -118,7 +118,7 @@ def main():
     check("signed doc guarded", lambda: c.post(f"/api/documents/{did}/ops/header_footer", json={"texts": {"footer_center": "x"}}).status_code == 409 or (_ for _ in ()).throw(AssertionError("not guarded")))
     check("print PDF", lambda: pymupdf.open(stream=ok(c.get(f"/api/documents/{did}/print?pages=1")).content, filetype="pdf").page_count)
     check("local-only guard", lambda: c.get("/api/health", headers={"Host": "evil.example"}).status_code == 403 or (_ for _ in ()).throw(AssertionError("not blocked")))
-    check("UI served", lambda: b"PDFeditor" in ok(c.get("/")).content and ok(c.get("/static/js/main.js")).headers["cache-control"])
+    check("UI served", lambda: b"Nord PDF" in ok(c.get("/")).content and ok(c.get("/static/js/main.js")).headers["cache-control"])
 
     width = max(len(r[0]) for r in results)
     for name, status, info in results:

@@ -1,8 +1,8 @@
-"""Pack the PyInstaller app folder into ONE self-extracting PDFeditor.exe.
+"""Pack the PyInstaller app folder into ONE self-extracting NordPDF.exe.
 
     python packaging/pack_single_exe.py <app folder> <output exe>
 
-Layout of the result:  launcher.exe | app.zip | trailer(zip length, version id, "PDFEDPK1")
+Layout of the result:  launcher.exe | app.zip | trailer(zip length, version id, "NORDPDF1")
 The launcher (launcher.cs) is compiled with the C# compiler that ships with Windows.
 """
 import hashlib
@@ -17,7 +17,7 @@ import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-MAGIC = b"PDFEDPK1"
+MAGIC = b"NORDPDF1"
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 # already-compressed formats: storing them is as small as deflating, and unpacks faster
 STORE_EXT = {".zip", ".png", ".jpg", ".jpeg", ".gz", ".bz2", ".xz", ".whl", ".ico"}
@@ -27,7 +27,7 @@ def compile_launcher(out: Path) -> None:
     if not CSC.exists():
         sys.exit(f"C# compiler not found at {CSC} (.NET Framework 4.x is part of Windows 10/11)")
     cmd = [str(CSC), "/nologo", "/target:winexe", "/optimize+", "/platform:anycpu",
-           f"/win32icon:{HERE / 'pdfeditor.ico'}", f"/out:{out}",
+           f"/win32icon:{HERE / 'nordpdf.ico'}", f"/out:{out}",
            "/r:System.IO.Compression.dll", "/r:System.Windows.Forms.dll", "/r:System.Drawing.dll",
            str(HERE / "launcher.cs")]
     r = subprocess.run(cmd, capture_output=True, text=True)
@@ -45,13 +45,13 @@ def build_zip(app_dir: Path, out: Path) -> None:
 
 def main(app_dir: str, out_exe: str) -> None:
     app = Path(app_dir).resolve()
-    if not (app / "PDFeditor.exe").exists():
-        sys.exit(f"{app} does not contain PDFeditor.exe (run PyInstaller first)")
+    if not (app / "NordPDF.exe").exists():
+        sys.exit(f"{app} does not contain NordPDF.exe (run PyInstaller first)")
     out = Path(out_exe).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
     t = time.time()
     with tempfile.TemporaryDirectory() as td:
-        launcher, payload = Path(td) / "launcher.exe", Path(td) / "app.zip"
+        launcher, payload = Path(td) / "NordPDF.exe", Path(td) / "app.zip"  # name -> OriginalFilename
         compile_launcher(launcher)
         build_zip(app, payload)
         h = hashlib.sha256()

@@ -16,7 +16,7 @@ function showHome() {
   editor.hidden = true;
   home.hidden = false;
   state.doc = null;
-  localStorage.removeItem('pdfeditor.last');
+  localStorage.removeItem('nordpdf.last');
   renderRecent();
 }
 
@@ -45,7 +45,7 @@ on('open-doc', openDoc);
 on('doc', ({ doc }) => {
   if (!doc) return;
   $('#docname').value = doc.filename;
-  document.title = `${doc.filename} · PDFeditor`;
+  document.title = `${doc.filename} · Nord PDF`;
   $('#btn-undo').disabled = !doc.can_undo;
   $('#btn-redo').disabled = !doc.can_redo;
   $('#badge-signed').hidden = !doc.signed;
@@ -133,7 +133,7 @@ async function idsDialog() {
 function renderRecent() {
   const el = $('#recent');
   let recent = [];
-  try { recent = JSON.parse(localStorage.getItem('pdfeditor.recent') || '[]'); } catch { /* ignore */ }
+  try { recent = JSON.parse(localStorage.getItem('nordpdf.recent') || '[]'); } catch { /* ignore */ }
   el.replaceChildren();
   if (!recent.length) return;
   el.append(h('h3', {}, 'Continue editing'));
@@ -142,7 +142,7 @@ function renderRecent() {
       class: 'recent-item', onclick: async () => {
         try { openDoc(await api.get(docUrl(r.id))); } catch {
           toast('That document is no longer available.', 'error');
-          localStorage.setItem('pdfeditor.recent', JSON.stringify(recent.filter((x) => x.id !== r.id)));
+          localStorage.setItem('nordpdf.recent', JSON.stringify(recent.filter((x) => x.id !== r.id)));
           renderRecent();
         }
       },
@@ -259,8 +259,8 @@ ping();
 setInterval(ping, 15000);
 
 // ------------------------------------------------------------------ files handed over by Windows
-// PDFeditor.exe file.pdf (double-click, Open with, drag onto the icon) -> #launch=<token>,...
-// Later files from a second launch arrive through window.PDFeditorLaunch([...]).
+// NordPDF.exe file.pdf (double-click, Open with, drag onto the icon) -> #launch=<token>,...
+// Later files from a second launch arrive through window.NordPDFLaunch([...]).
 async function openLaunchToken(token, password = '') {
   const fd = new FormData();
   fd.append('password', password);
@@ -282,7 +282,7 @@ async function openLaunchToken(token, password = '') {
 async function openLaunchTokens(tokens) {
   for (const t of tokens) await openLaunchToken(t); // the last one stays open; all appear in Recent
 }
-window.PDFeditorLaunch = (tokens) => openLaunchTokens(tokens);
+window.NordPDFLaunch = (tokens) => openLaunchTokens(tokens);
 
 function setupDesktopTip() {
   const show = () => {
@@ -304,7 +304,7 @@ function setupDesktopTip() {
     await openLaunchTokens(launch[1].split(','));
     return;
   }
-  const last = localStorage.getItem('pdfeditor.last');
+  const last = localStorage.getItem('nordpdf.last');
   if (last) {
     try { openDoc(await api.get(docUrl(last))); return; } catch { /* fall through */ }
   }

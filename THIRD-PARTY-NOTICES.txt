@@ -1,6 +1,6 @@
-PDFeditor includes the following open-source software. Each component remains
+Nord PDF includes the following open-source software. Each component remains
 under its own license; full license texts are available from each project.
-Source code of PDFeditor: https://github.com/ShrijalGoswami/Nord-PDF
+Source code of Nord PDF: https://github.com/ShrijalGoswami/Nord-PDF
 
 Component               Version    License
 ---------------------   --------   ------------------------------------------

@@ -1,4 +1,4 @@
-// Thin wrapper around fetch() for the PDFeditor HTTP API.
+// Thin wrapper around fetch() for the Nord PDF HTTP API.
 export class ApiError extends Error {
   constructor(message, status, code, data) {
     super(message);
