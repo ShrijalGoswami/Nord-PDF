@@ -1,0 +1,314 @@
+// App bootstrap: home screen, opening documents, top bar, keyboard shortcuts.
+import { api, ApiError, docUrl } from './api.js';
+import { imagesToPdfDialog, isImage } from './imagestopdf.js';
+import { createFromFiles, createIdDialog, importIdDialog, openPanel, pageAction } from './panels.js';
+import { downloadUrl, emit, exportFile, isDesktop, on, setDoc, state } from './state.js';
+import { deleteSelectedImage, deselectImage, setTool } from './tools.js';
+import { printDialog } from './print.js';
+import { $, $$, busy, field, h, icon, modal, pickFiles, toast } from './ui.js';
+import { fitWidth, refreshOverlays, scrollToPage, zoomTo } from './viewer.js';
+
+const home = $('#home');
+const editor = $('#editor');
+
+// ------------------------------------------------------------------ screens
+function showHome() {
+  editor.hidden = true;
+  home.hidden = false;
+  state.doc = null;
+  localStorage.removeItem('pdfeditor.last');
+  renderRecent();
+}
+
+function showEditor() {
+  home.hidden = true;
+  editor.hidden = false;
+}
+
+function openDoc(doc) {
+  state.current = 0;
+  state.selected = new Set([0]);
+  state.search = { q: '', hits: [], index: -1 };
+  state.redactMarks = [];
+  state.annotations = [];
+  state.fit = true;
+  $('#search-input').value = '';
+  $('#search-count').textContent = '';
+  showEditor();
+  setDoc(doc);
+  setTool('select');
+  openPanel('tools');
+  $('#viewer').scrollTop = 0;
+}
+on('open-doc', openDoc);
+
+on('doc', ({ doc }) => {
+  if (!doc) return;
+  $('#docname').value = doc.filename;
+  document.title = `${doc.filename} · PDFeditor`;
+  $('#btn-undo').disabled = !doc.can_undo;
+  $('#btn-redo').disabled = !doc.can_redo;
+  $('#badge-signed').hidden = !doc.signed;
+  if (state.search.q) runSearch(state.search.q, true);
+});
+
+// ------------------------------------------------------------------ opening files
+async function uploadFile(file, password = '') {
+  const fd = new FormData();
+  fd.append('file', file);
+  fd.append('password', password);
+  const done = busy(file.name.toLowerCase().endsWith('.pdf') ? 'Opening…' : `Converting ${file.name}…`);
+  try {
+    openDoc(await api.upload('/api/documents', fd));
+  } catch (e) {
+    done();
+    if (e instanceof ApiError && (e.code === 'password_required' || e.code === 'password_incorrect')) {
+      const pw = await askPassword(file.name, e.code === 'password_incorrect');
+      if (pw !== null) return uploadFile(file, pw);
+      return;
+    }
+    toast(e.message, 'error', 7000);
+  } finally { done(); }
+}
+
+function askPassword(name, wrong) {
+  const input = h('input', { type: 'password', autocomplete: 'off' });
+  return modal({
+    title: 'Password required',
+    body: h('div', {}, h('p', { style: { marginTop: 0 } }, wrong ? 'That password was incorrect. Try again:' : `"${name}" is protected. Enter its password to open it:`), field('Password', input)),
+    buttons: [{ label: 'Cancel', value: null }, { label: 'Open', kind: 'primary', onClick: () => input.value }],
+  });
+}
+
+function handleFiles(files) {
+  files = [...files];
+  if (!files.length) return;
+  if (files.every(isImage)) return imagesToPdfDialog(files); // photos/scans: layout options first
+  if (files.length === 1) return uploadFile(files[0]);
+  const allPdf = files.every((f) => f.name.toLowerCase().endsWith('.pdf'));
+  return allPdf ? mergeDialog(files) : createFromFiles(files);
+}
+
+async function mergeDialog(files) {
+  if (!files) files = await pickFiles('.pdf,application/pdf', true);
+  if (!files.length) return;
+  const list = h('div', { class: 'list' });
+  const draw = () => list.replaceChildren(...files.map((f, i) => h('div', { class: 'file-pill' },
+    h('span', { class: 'muted' }, `${i + 1}.`), h('span', { class: 'grow' }, f.name),
+    h('button', { class: 'icon-btn sm', disabled: i === 0, onclick: () => { [files[i - 1], files[i]] = [files[i], files[i - 1]]; draw(); } }, icon('up')),
+    h('button', { class: 'icon-btn sm', disabled: i === files.length - 1, onclick: () => { [files[i + 1], files[i]] = [files[i], files[i + 1]]; draw(); } }, icon('down')),
+    h('button', { class: 'icon-btn sm danger', onclick: () => { files.splice(i, 1); draw(); } }, icon('x')))));
+  draw();
+  const add = h('button', { class: 'btn', onclick: async () => { files.push(...await pickFiles('.pdf', true)); draw(); } }, icon('plus'), 'Add files');
+  const go = await modal({
+    title: 'Merge PDFs', body: h('div', {}, h('p', { class: 'muted', style: { marginTop: 0 } }, 'Arrange the files in the order they should appear.'), list, add),
+    buttons: [{ label: 'Cancel', value: false }, { label: 'Merge', kind: 'primary', value: true }],
+  });
+  if (!go || files.length < 1) return;
+  const fd = new FormData();
+  files.forEach((f) => fd.append('files', f));
+  const done = busy('Merging…');
+  try { openDoc(await api.upload('/api/documents/merge', fd)); toast(`Merged ${files.length} files`, 'ok'); } catch (e) { toast(e.message, 'error', 7000); } finally { done(); }
+}
+
+async function idsDialog() {
+  const listEl = h('div', { class: 'list' });
+  const load = async () => {
+    const { ids } = await api.get('/api/ids');
+    listEl.replaceChildren(...(ids.length ? ids.map((d) => h('div', { class: 'list-item' }, icon('key'),
+      h('div', { class: 'grow' }, h('div', { class: 'title' }, d.name), h('div', { class: 'sub' }, `${d.email || d.kind} · valid until ${d.not_after.slice(0, 10)} · SHA-256 ${d.fingerprint_sha256.slice(0, 23)}…`)),
+      h('button', { class: 'icon-btn sm', onclick: () => downloadUrl(`/api/ids/${d.id}/certificate`), title: 'Export certificate' }, icon('download'))))
+      : [h('div', { class: 'muted' }, 'No Digital IDs yet.')]));
+  };
+  await load();
+  await modal({
+    title: 'Digital IDs', wide: true,
+    body: h('div', {}, listEl, h('div', { class: 'row', style: { marginTop: '12px' } },
+      h('button', { class: 'btn', onclick: async () => { if (await createIdDialog()) load(); } }, 'Create new ID…'),
+      h('button', { class: 'btn', onclick: async () => { if (await importIdDialog()) load(); } }, 'Import .pfx / .p12…'))),
+    buttons: [{ label: 'Close', value: true }],
+  });
+}
+
+function renderRecent() {
+  const el = $('#recent');
+  let recent = [];
+  try { recent = JSON.parse(localStorage.getItem('pdfeditor.recent') || '[]'); } catch { /* ignore */ }
+  el.replaceChildren();
+  if (!recent.length) return;
+  el.append(h('h3', {}, 'Continue editing'));
+  for (const r of recent) {
+    el.append(h('button', {
+      class: 'recent-item', onclick: async () => {
+        try { openDoc(await api.get(docUrl(r.id))); } catch {
+          toast('That document is no longer available.', 'error');
+          localStorage.setItem('pdfeditor.recent', JSON.stringify(recent.filter((x) => x.id !== r.id)));
+          renderRecent();
+        }
+      },
+    }, icon('file'), h('span', { style: { flex: 1 } }, r.filename), h('span', { class: 'muted' }, `${r.pages} page${r.pages > 1 ? 's' : ''} · ${new Date(r.time).toLocaleDateString()}`)));
+  }
+}
+
+const dz = $('#dropzone');
+$('#open-input').addEventListener('change', (e) => { handleFiles(e.target.files); e.target.value = ''; });
+for (const ev of ['dragenter', 'dragover']) dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add('over'); });
+for (const ev of ['dragleave', 'drop']) dz.addEventListener(ev, () => dz.classList.remove('over'));
+dz.addEventListener('drop', (e) => { e.preventDefault(); handleFiles(e.dataTransfer.files); });
+document.addEventListener('dragover', (e) => e.preventDefault());
+document.addEventListener('drop', (e) => { e.preventDefault(); if (!home.hidden && !dz.contains(e.target)) handleFiles(e.dataTransfer.files); });
+$$('[data-home]').forEach((b) => b.addEventListener('click', () => {
+  const a = b.dataset.home;
+  if (a === 'images') imagesToPdfDialog();
+  if (a === 'create') createFromFiles();
+  if (a === 'merge') mergeDialog();
+  if (a === 'ids') idsDialog();
+}));
+
+// ------------------------------------------------------------------ top bar
+$('#btn-home').addEventListener('click', showHome);
+$('#btn-undo').addEventListener('click', () => stepHistory('undo'));
+$('#btn-redo').addEventListener('click', () => stepHistory('redo'));
+$('#btn-zoom-in').addEventListener('click', () => zoomTo(state.zoom * 1.2));
+$('#btn-zoom-out').addEventListener('click', () => zoomTo(state.zoom / 1.2));
+$('#zoom-label').addEventListener('click', fitWidth);
+$('#btn-download').addEventListener('click', () => exportFile({ format: 'pdf' }, 'Preparing download…'));
+$('#btn-print').addEventListener('click', () => printDialog());
+$('#btn-open').addEventListener('click', () => openAnotherFile());
+
+async function openAnotherFile() {
+  const files = await pickFiles($('#open-input').accept, true);
+  if (files.length) handleFiles(files);
+}
+$('#docname').addEventListener('change', async (e) => {
+  try { setDoc(await api.post(docUrl(state.doc.id, '/rename'), { filename: e.target.value })); } catch (err) { toast(err.message, 'error'); }
+});
+$$('[data-page-action]').forEach((b) => b.addEventListener('click', () => pageAction(b.dataset.pageAction)));
+
+async function stepHistory(dir) { // (not "history": that would shadow window.history)
+  try { setDoc(await api.post(docUrl(state.doc.id, `/${dir}`))); } catch (e) { toast(e.message); }
+}
+
+// ------------------------------------------------------------------ search
+const searchInput = $('#search-input');
+async function runSearch(q, silent = false) {
+  q = q.trim();
+  state.search = { q, hits: [], index: -1 };
+  if (!q) { $('#search-count').textContent = ''; refreshOverlays(); return; }
+  try {
+    const { hits } = await api.get(docUrl(state.doc.id, `/search?q=${encodeURIComponent(q)}`));
+    state.search.hits = hits;
+    state.search.index = hits.length && !silent ? 0 : -1;
+    updateSearchUi();
+    if (!silent && hits.length) scrollToPage(hits[0].page, hits[0].rect);
+    if (!silent && !hits.length) toast(`"${q}" was not found. Scanned pages need OCR first.`);
+  } catch (e) { toast(e.message, 'error'); }
+}
+function updateSearchUi() {
+  const { hits, index } = state.search;
+  $('#search-count').textContent = hits.length ? `${Math.max(index, 0) + 1}/${hits.length}` : (state.search.q ? '0' : '');
+  refreshOverlays();
+}
+function stepSearch(d) {
+  const { hits } = state.search;
+  if (!hits.length) return runSearch(searchInput.value);
+  state.search.index = (state.search.index + d + hits.length) % hits.length;
+  const hit = hits[state.search.index];
+  updateSearchUi();
+  scrollToPage(hit.page, hit.rect);
+}
+searchInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    if (searchInput.value.trim() === state.search.q && state.search.hits.length) stepSearch(e.shiftKey ? -1 : 1);
+    else runSearch(searchInput.value);
+  }
+  if (e.key === 'Escape') { searchInput.value = ''; runSearch(''); searchInput.blur(); }
+});
+$('#search-next').addEventListener('click', () => stepSearch(1));
+$('#search-prev').addEventListener('click', () => stepSearch(-1));
+
+// ------------------------------------------------------------------ keyboard
+const KEYS = { v: 'select', e: 'edittext', t: 'addtext', h: 'highlight', n: 'note', d: 'ink', r: 'redact', s: 'sign' };
+document.addEventListener('keydown', (e) => {
+  if (editor.hidden || document.querySelector('.modal-backdrop') || !$('#busy').hidden) return;
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); stepHistory(e.shiftKey ? 'redo' : 'undo'); return; }
+  if (mod && e.key.toLowerCase() === 'y' && !typing) { e.preventDefault(); stepHistory('redo'); return; }
+  if (mod && e.key.toLowerCase() === 'f') { e.preventDefault(); searchInput.focus(); searchInput.select(); return; }
+  if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); exportFile({ format: 'pdf' }); return; }
+  if (mod && (e.key === '=' || e.key === '+')) { e.preventDefault(); zoomTo(state.zoom * 1.2); return; }
+  if (mod && e.key === '-') { e.preventDefault(); zoomTo(state.zoom / 1.2); return; }
+  if (mod && e.key === '0') { e.preventDefault(); fitWidth(); return; }
+  if (mod && e.key.toLowerCase() === 'p') { e.preventDefault(); printDialog(); return; }
+  if (mod && e.key.toLowerCase() === 'o') { e.preventDefault(); openAnotherFile(); return; }
+  if (typing || mod || e.altKey) return;
+  if (state.selImage && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); deleteSelectedImage(); return; }
+  if (e.key === 'Escape') { if (!deselectImage()) setTool('select'); return; }
+  if (KEYS[e.key.toLowerCase()]) { setTool(KEYS[e.key.toLowerCase()]); return; }
+  if (e.key === 'Delete' && document.activeElement?.closest?.('#thumbs-pane')) pageAction('delete');
+  if (e.key === 'PageDown' || e.key === 'ArrowRight') { scrollToPage(Math.min(state.doc.page_count - 1, state.current + 1)); }
+  if (e.key === 'PageUp' || e.key === 'ArrowLeft') { scrollToPage(Math.max(0, state.current - 1)); }
+});
+
+// ------------------------------------------------------------------ boot
+// heartbeat: lets the desktop launcher know a window is still open (browser fallback mode)
+const ping = () => fetch('/api/ping').catch(() => {});
+ping();
+setInterval(ping, 15000);
+
+// ------------------------------------------------------------------ files handed over by Windows
+// PDFeditor.exe file.pdf (double-click, Open with, drag onto the icon) -> #launch=<token>,...
+// Later files from a second launch arrive through window.PDFeditorLaunch([...]).
+async function openLaunchToken(token, password = '') {
+  const fd = new FormData();
+  fd.append('password', password);
+  const done = busy('Opening…');
+  try {
+    openDoc(await api.upload(`/api/documents/launch/${token}`, fd));
+    return true;
+  } catch (e) {
+    done();
+    if (e instanceof ApiError && (e.code === 'password_required' || e.code === 'password_incorrect')) {
+      const pw = await askPassword(e.data.filename || 'This file', e.code === 'password_incorrect');
+      return pw === null ? false : openLaunchToken(token, pw);
+    }
+    toast(e.message, 'error', 7000);
+    return false;
+  } finally { done(); }
+}
+
+async function openLaunchTokens(tokens) {
+  for (const t of tokens) await openLaunchToken(t); // the last one stays open; all appear in Recent
+}
+window.PDFeditorLaunch = (tokens) => openLaunchTokens(tokens);
+
+function setupDesktopTip() {
+  const show = () => {
+    if (!isDesktop()) return;
+    $('#desktop-tip').hidden = false;
+    $('#btn-default-app').onclick = () => window.pywebview.api.open_default_apps();
+  };
+  show();
+  window.addEventListener('pywebviewready', show);
+}
+
+(async function boot() {
+  setupDesktopTip();
+  try { state.caps = await api.get('/api/capabilities'); } catch { state.caps = { ocr_engines: [], office: {} }; }
+  const launch = /launch=([\w,-]+)/.exec(location.hash);
+  if (launch) {
+    history.replaceState(null, '', location.pathname);
+    showHome();
+    await openLaunchTokens(launch[1].split(','));
+    return;
+  }
+  const last = localStorage.getItem('pdfeditor.last');
+  if (last) {
+    try { openDoc(await api.get(docUrl(last))); return; } catch { /* fall through */ }
+  }
+  showHome();
+})();
+
+emit('ready');

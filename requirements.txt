@@ -1,0 +1,31 @@
+# PDF engine
+pymupdf>=2.2,<3            # rendering, editing, redaction, annotations, forms, encryption (MuPDF)
+pikepdf>=10.0              # content-stream level work: watermarks, linearization (qpdf)
+pdf2docx>=0.5.13           # PDF -> Word reconstruction
+openpyxl>=3.1              # PDF tables -> Excel
+pillow>=11.0               # image decoding, EXIF orientation, watermark images
+
+# Digital signatures
+pyhanko>=0.38              # PAdES / CMS signing + validation
+pyhanko-certvalidator>=0.33
+cryptography>=44           # Digital ID (RSA key + X.509 certificate + PKCS#12) creation
+requests>=2.31             # optional RFC 3161 timestamp server (pyHanko HTTPTimeStamper)
+
+# OCR (offline, no system install needed; Tesseract is used automatically if installed)
+rapidocr-onnxruntime>=1.4
+
+# Office -> PDF through installed Microsoft Office (Windows only)
+pywin32>=306; sys_platform == "win32"
+
+# Web app
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9
+
+# Desktop app (PDFeditor.exe): native window + packaging
+pywebview>=5.0; sys_platform == "win32"
+pyinstaller>=6.0
+
+# Tests
+pytest>=8
+httpx>=0.27

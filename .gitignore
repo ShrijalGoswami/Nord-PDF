@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+build/
+dist/
+
+# runtime data: your documents, their version history and your Digital IDs (private keys!)
+data/
+
+# logs / local runtime files
+*.log
+instance.json

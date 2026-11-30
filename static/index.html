@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PDFeditor</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%233457f5'/%3E%3Cpath d='M10 7h9l5 5v13H10z' fill='%23fff'/%3E%3Cpath d='M13 18h8M13 21h5' stroke='%233457f5' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <defs>
+    <symbol id="i-cursor" viewBox="0 0 24 24"><path d="M5 3l14 8-6.2 1.6L9.6 19z"/></symbol>
+    <symbol id="i-edit-text" viewBox="0 0 24 24"><path d="M3 6V4h11v2M8.5 4v13M6 17h5"/><path d="M14 20l1-3.5 5.5-5.5 2.5 2.5-5.5 5.5z"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 7V4h14v3M12 4v16M8.5 20h7"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="15.5" cy="9" r="1.6"/><path d="M3 17l5-5 4.5 4.5 3-3L21 19"/></symbol>
+    <symbol id="i-highlight" viewBox="0 0 24 24"><path d="M9 14.5l-2.5 2.5 2.5 2.5 2.5-2.5M9 14.5l7.5-11 4 3-7 11z"/><path d="M3 21h9"/></symbol>
+    <symbol id="i-underline" viewBox="0 0 24 24"><path d="M7 4v6a5 5 0 0 0 10 0V4M5 20h14"/></symbol>
+    <symbol id="i-strike" viewBox="0 0 24 24"><path d="M4 12h16M16.5 7c-.6-1.8-2.4-3-4.5-3-2.5 0-4.5 1.4-4.5 3.5 0 1.4.8 2.4 2.2 3.1M8 17c.6 1.8 2.5 3 4.5 3 2.6 0 4.5-1.4 4.5-3.5 0-.6-.1-1.1-.4-1.5"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M4 4h16v12h-9l-5 4v-4H4z"/><path d="M8 8.5h8M8 12h5"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1.5" stroke-dasharray="3 2"/><path d="M7 10h10M7 14h6"/></symbol>
+    <symbol id="i-rect" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></symbol>
+    <symbol id="i-redact" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="5" rx="1" fill="currentColor"/><rect x="3" y="14" width="11" height="5" rx="1" fill="currentColor"/></symbol>
+    <symbol id="i-sign" viewBox="0 0 24 24"><path d="M3 16c2.5-6.5 5-7 5.5-2.5S10 18 12.5 13s3.5-3 4 .5c.3 2 2 2 4.5 0"/><path d="M3 21h18"/></symbol>
+    <symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 2v16h16M2 6h16v16"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+    <symbol id="i-rotate-l" viewBox="0 0 24 24"><path d="M4 4v5h5"/><path d="M4.6 15a8 8 0 1 0 1.9-8.3L4 9"/></symbol>
+    <symbol id="i-rotate-r" viewBox="0 0 24 24"><path d="M20 4v5h-5"/><path d="M19.4 15a8 8 0 1 1-1.9-8.3L20 9"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
+    <symbol id="i-page-plus" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M12 10v7M8.5 13.5h7"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-water" viewBox="0 0 24 24"><path d="M12 3c4 5 6.5 8.3 6.5 11.2a6.5 6.5 0 0 1-13 0C5.5 11.3 8 8 12 3z"/><path d="M9 15a3 3 0 0 0 3 3"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><path d="M8 9.5h8M8 12.5h8M8 15.5h5"/></symbol>
+    <symbol id="i-convert" viewBox="0 0 24 24"><path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.8-3.4 8-8 9-4.6-1-8-4.2-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4.5 18a9 9 0 1 1 15 0"/><path d="M12 14l4-5"/><circle cx="12" cy="14" r="1.3"/></symbol>
+    <symbol id="i-form" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></symbol>
+    <symbol id="i-pages" viewBox="0 0 24 24"><rect x="3" y="4" width="10" height="13" rx="1"/><path d="M16 7h4v13H10v-3"/></symbol>
+    <symbol id="i-merge" viewBox="0 0 24 24"><path d="M7 3v5a5 5 0 0 0 5 5h0a5 5 0 0 1 5 5v3M17 3v5a5 5 0 0 1-3 4.6"/><path d="M14 18l3 3 3-3"/></symbol>
+    <symbol id="i-split" viewBox="0 0 24 24"><path d="M12 3v18M7 8l-4 4 4 4M17 8l4 4-4 4"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-comments" viewBox="0 0 24 24"><path d="M20 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 2.5h8.5L19 7v14.5H6z"/><path d="M14 2.5V7.5h5"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+    <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M8 20h12M5.5 14.5l9-9 5 5-8.5 8.5H9z"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14.5 8.5l2 2"/></symbol>
+    <symbol id="i-ellipse" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="6.5"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V3.5h10V9"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v6.5H7z"/><path d="M17.5 12h.01"/></symbol>
+    <symbol id="i-header" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M8 6.5h8M8 17.5h3M14 17.5h2"/><path d="M8 10.5h8M8 13.5h5" stroke-opacity=".35"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></symbol>
+    <symbol id="i-close-doc" viewBox="0 0 24 24"><path d="M6 2.5h8.5L19 7v14.5H6z"/><path d="M10 12l5 5M15 12l-5 5"/></symbol>
+  </defs>
+</svg>
+
+<!-- ======================================================= HOME -->
+<section id="home" class="home" hidden>
+  <div class="home-inner">
+    <div class="brand-lg">
+      <span class="logo"><svg><use href="#i-file"/></svg></span>
+      <div>
+        <h1>PDFeditor</h1>
+        <p>Edit, convert, OCR, sign, watermark and protect PDFs on your own machine.</p>
+      </div>
+    </div>
+    <label class="dropzone" id="dropzone">
+      <input type="file" id="open-input" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.bmp,.gif,.webp,.docx,.doc,.xlsx,.xls,.pptx,.ppt,.rtf,.odt,.txt,.html,.htm" hidden>
+      <svg class="dz-icon"><use href="#i-upload"/></svg>
+      <strong>Drop a file here or click to open</strong>
+      <span>PDF opens for editing. Images, Word, Excel, PowerPoint, HTML and text files are converted to PDF first.</span>
+    </label>
+    <div class="quick">
+      <button class="quick-card" data-home="images"><svg><use href="#i-image"/></svg><b>Images to PDF</b><span>Photos, scans or screenshots: reorder, rotate, pick page size</span></button>
+      <button class="quick-card" data-home="create"><svg><use href="#i-convert"/></svg><b>Create PDF</b><span>Combine Word, Excel, PowerPoint, HTML, text and images</span></button>
+      <button class="quick-card" data-home="merge"><svg><use href="#i-merge"/></svg><b>Merge PDFs</b><span>Join several PDFs in the order you pick</span></button>
+      <button class="quick-card" data-home="ids"><svg><use href="#i-key"/></svg><b>Digital IDs</b><span>Create or import certificates for signing</span></button>
+    </div>
+    <div class="recent" id="recent"></div>
+    <div class="desktop-tip" id="desktop-tip" hidden>
+      <svg><use href="#i-file"/></svg>
+      <span>Open PDFs straight from File Explorer: right-click a PDF → <b>Open with → PDFeditor</b>, or drag files onto PDFeditor.exe.</span>
+      <button class="btn" id="btn-default-app">Make default PDF app…</button>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= EDITOR -->
+<section id="editor" class="editor" hidden>
+  <header class="topbar">
+    <div class="tb-left">
+      <button class="icon-btn" id="btn-home" title="Close document"><svg><use href="#i-close-doc"/></svg></button>
+      <div class="docname"><input id="docname" spellcheck="false" aria-label="File name"></div>
+      <span class="badge badge-signed" id="badge-signed" hidden title="This document carries digital signatures"><svg><use href="#i-shield"/></svg>Signed</span>
+    </div>
+    <div class="tb-center">
+      <button class="icon-btn" id="btn-undo" title="Undo (Ctrl+Z)"><svg><use href="#i-undo"/></svg></button>
+      <button class="icon-btn" id="btn-redo" title="Redo (Ctrl+Y)"><svg><use href="#i-redo"/></svg></button>
+      <span class="sep"></span>
+      <button class="icon-btn" id="btn-zoom-out" title="Zoom out"><svg><use href="#i-minus"/></svg></button>
+      <button class="zoom-label" id="zoom-label" title="Fit width">100%</button>
+      <button class="icon-btn" id="btn-zoom-in" title="Zoom in"><svg><use href="#i-plus"/></svg></button>
+      <span class="sep"></span>
+      <div class="searchbox">
+        <svg><use href="#i-search"/></svg>
+        <input id="search-input" placeholder="Find in document" spellcheck="false">
+        <span id="search-count"></span>
+        <button class="icon-btn sm" id="search-prev" title="Previous"><svg><use href="#i-up"/></svg></button>
+        <button class="icon-btn sm" id="search-next" title="Next"><svg><use href="#i-down"/></svg></button>
+      </div>
+    </div>
+    <div class="tb-right">
+      <button class="icon-btn" id="btn-open" title="Open another file (Ctrl+O)"><svg><use href="#i-folder"/></svg></button>
+      <button class="icon-btn" id="btn-print" title="Print (Ctrl+P)"><svg><use href="#i-print"/></svg></button>
+      <button class="btn primary" id="btn-download"><svg><use href="#i-download"/></svg>Download</button>
+    </div>
+  </header>
+
+  <nav class="toolstrip" id="toolstrip" aria-label="Page tools">
+    <div class="tgroup">
+      <button data-tool="select" class="active" title="Select / comments (V)"><svg><use href="#i-cursor"/></svg><span>Select</span></button>
+    </div>
+    <div class="tgroup">
+      <span class="glabel">Edit</span>
+      <button data-tool="edittext" title="Edit existing text and images (E)"><svg><use href="#i-edit-text"/></svg><span>Edit</span></button>
+      <button data-tool="addtext" title="Add text (T)"><svg><use href="#i-text"/></svg><span>Add text</span></button>
+      <button data-tool="image" title="Add image"><svg><use href="#i-image"/></svg><span>Image</span></button>
+      <button data-tool="shape" title="Draw a rectangle into the page"><svg><use href="#i-rect"/></svg><span>Shape</span></button>
+    </div>
+    <div class="tgroup">
+      <span class="glabel">Comment</span>
+      <button data-tool="highlight" title="Highlight text (H)"><svg><use href="#i-highlight"/></svg><span>Highlight</span></button>
+      <button data-tool="underline" title="Underline text"><svg><use href="#i-underline"/></svg><span>Underline</span></button>
+      <button data-tool="strikeout" title="Strike out text"><svg><use href="#i-strike"/></svg><span>Strike</span></button>
+      <button data-tool="note" title="Sticky note (N)"><svg><use href="#i-note"/></svg><span>Note</span></button>
+      <button data-tool="textbox" title="Text box comment"><svg><use href="#i-box"/></svg><span>Text box</span></button>
+      <button data-tool="rectc" title="Rectangle comment"><svg><use href="#i-rect"/></svg><span>Box</span></button>
+      <button data-tool="ellipse" title="Ellipse comment"><svg><use href="#i-ellipse"/></svg><span>Ellipse</span></button>
+      <button data-tool="ink" title="Free-hand drawing (D)"><svg><use href="#i-pen"/></svg><span>Draw</span></button>
+      <input type="color" id="tool-color" value="#ffd400" title="Comment colour">
+    </div>
+    <div class="tgroup">
+      <span class="glabel">Protect</span>
+      <button data-tool="redact" title="Mark areas for redaction (R)"><svg><use href="#i-redact"/></svg><span>Redact</span></button>
+      <button data-tool="sign" title="Fill &amp; Sign: place your signature (S)"><svg><use href="#i-sign"/></svg><span>Sign</span></button>
+      <button data-tool="crop" title="Crop pages"><svg><use href="#i-crop"/></svg><span>Crop</span></button>
+    </div>
+  </nav>
+
+  <div class="workarea">
+    <aside class="thumbs" id="thumbs-pane">
+      <div class="pane-head">
+        <span>Pages</span>
+        <span class="muted" id="sel-info"></span>
+      </div>
+      <div class="thumbs-list" id="thumbs"></div>
+      <div class="page-actions">
+        <button class="icon-btn" data-page-action="rotl" title="Rotate selected left"><svg><use href="#i-rotate-l"/></svg></button>
+        <button class="icon-btn" data-page-action="rotr" title="Rotate selected right"><svg><use href="#i-rotate-r"/></svg></button>
+        <button class="icon-btn" data-page-action="dup" title="Duplicate page"><svg><use href="#i-copy"/></svg></button>
+        <button class="icon-btn" data-page-action="blank" title="Insert blank page after"><svg><use href="#i-page-plus"/></svg></button>
+        <button class="icon-btn" data-page-action="extract" title="Extract selected pages"><svg><use href="#i-split"/></svg></button>
+        <button class="icon-btn danger" data-page-action="delete" title="Delete selected pages"><svg><use href="#i-trash"/></svg></button>
+      </div>
+    </aside>
+
+    <main class="viewer" id="viewer" tabindex="0">
+      <div class="pages" id="pages"></div>
+    </main>
+
+    <aside class="panel" id="panel">
+      <div class="panel-head" id="panel-head"></div>
+      <div class="panel-body" id="panel-body"></div>
+    </aside>
+  </div>
+
+  <div class="floatbar" id="floatbar" hidden></div>
+
+  <footer class="statusbar">
+    <span id="st-page">Page 1 of 1</span>
+    <span id="st-tool"></span>
+    <span class="grow"></span>
+    <span id="st-size"></span>
+    <span id="st-version"></span>
+  </footer>
+</section>
+
+<div id="modal-root"></div>
+<div id="toasts" aria-live="polite"></div>
+<div id="busy" hidden><div class="busy-card"><div class="spinner"></div><span id="busy-text">Working…</span></div></div>
+
+<script type="module" src="/static/js/main.js"></script>
+</body>
+</html>
