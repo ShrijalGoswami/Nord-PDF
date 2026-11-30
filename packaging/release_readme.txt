@@ -1,4 +1,4 @@
-Nord PDF 1.3.0 for Windows 10/11 (64-bit)
+Nord PDF 1.3.1 for Windows 10/11 (64-bit)
 =========================================
 
 A free PDF editor that runs entirely on your own computer - no account,
