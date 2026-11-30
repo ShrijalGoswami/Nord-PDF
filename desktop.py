@@ -26,7 +26,7 @@ import urllib.error
 import urllib.request
 import webbrowser
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 
 APP_NAME = "Nord PDF"  # shown to people (window title, dialogs)
 APP_ID = "NordPDF"     # used where spaces don't belong (folders, Windows registration)
@@ -121,7 +121,10 @@ class Bridge:
     """Methods callable from the page as window.pywebview.api.<name>(...)."""
 
     def __init__(self, base_url: str):
-        self._base = base_url.rstrip("/")
+        # Only scheme://host:port. The window URL can carry '#launch=<tokens>' (opened from
+        # a PDF); appending API paths to that sent every save to POST / -> 405.
+        parts = urlsplit(base_url)
+        self._base = f"{parts.scheme}://{parts.netloc}"
         self._window = None
         self._http = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # never proxy localhost
 
@@ -129,6 +132,8 @@ class Bridge:
         """Fetch a file from the local engine, ask where to save it (native dialog), write it."""
         import webview
 
+        if not url.startswith("/") or url.startswith("//"):
+            return {"error": "Only files from Nord PDF itself can be saved."}
         try:
             req = urllib.request.Request(self._base + url, method=method or "GET",
                                          data=body.encode("utf-8") if body else None,
@@ -138,7 +143,8 @@ class Bridge:
                 headers = {k.lower(): v for k, v in resp.headers.items()}
         except urllib.error.HTTPError as e:
             try:
-                return {"error": json.loads(e.read()).get("error") or str(e)}
+                info = json.loads(e.read())
+                return {"error": info.get("error") or info.get("detail") or str(e)}
             except Exception:
                 return {"error": str(e)}
         except Exception as e:  # noqa: BLE001

@@ -58,6 +58,19 @@ def test_bridge_saves_export(engine, tmp_path):
     assert "x-owner-password" in r["headers"]
 
 
+def test_bridge_when_launched_with_a_file(engine, tmp_path):
+    """Opening a PDF from Explorer starts the window at '/#launch=<token>'. Saving must still
+    reach the API (regression: the fragment ended up in the base URL -> POST / -> 405)."""
+    did = _upload(engine)
+    bridge = desktop.Bridge(engine + "/#launch=abc123,def456")
+    bridge._window = FakeWindow(tmp_path / "saved.pdf")
+    r = bridge.save_download("POST", f"/api/documents/{did}/export", json.dumps({"format": "pdf"}))
+    assert "error" not in r, r
+    assert (tmp_path / "saved.pdf").read_bytes().startswith(b"%PDF")
+    # only paths on the local engine, never other hosts
+    assert "error" in bridge.save_download("GET", "http://example.com/x", "")
+
+
 def test_bridge_cancel_and_errors(engine):
     bridge = desktop.Bridge(engine)
     bridge._window = FakeWindow(None)
