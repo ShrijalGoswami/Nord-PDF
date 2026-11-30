@@ -147,3 +147,16 @@ bridge. Tests use a temporary data folder.
   other websites and DNS-rebinding tricks. Don't expose it to the internet.
 * `data/` holds your documents and your Digital IDs' private keys. Keep it out of
   version control (it's in `.gitignore`).
+
+## License
+
+Copyright (C) 2026 Shrijal Goswami
+
+PDFeditor is free software. You can redistribute it and/or modify it under
+the terms of the **GNU Affero General Public License v3.0**, as published by the
+Free Software Foundation. See [LICENSE](LICENSE).
+
+It's built on PyMuPDF/MuPDF (AGPL-3.0) and other open-source libraries; see
+[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Under the AGPL, anyone who
+distributes a modified version, or lets people use it over a network, must make
+its source code available under the same license.
