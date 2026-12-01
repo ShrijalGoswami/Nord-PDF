@@ -24,8 +24,8 @@ using System.Windows.Forms;
 [assembly: AssemblyDescription("Nord PDF - PDF editing studio")]
 [assembly: AssemblyProduct("Nord PDF")]
 [assembly: AssemblyCompany("Nord PDF")]
-[assembly: AssemblyVersion("1.4.0.0")]
-[assembly: AssemblyFileVersion("1.4.0.0")]
+[assembly: AssemblyVersion("1.4.1.0")]
+[assembly: AssemblyFileVersion("1.4.1.0")]
 
 static class Launcher
 {
@@ -45,7 +45,7 @@ static class Launcher
             if (args.Length == 1 && args[0] == "--unregister")
             {
                 Unregister(self);
-                MessageBox.Show("Nord PDF was removed from the \"Open with\" menu and Default apps.",
+                MessageBox.Show("Nord PDF was removed from the Start menu, the \"Open with\" menu and Default apps.",
                                 "Nord PDF", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return 0;
             }
@@ -281,6 +281,49 @@ static class Launcher
             if (changed) SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero); // SHCNE_ASSOCCHANGED
         }
         catch { /* a convenience only: never block start-up */ }
+        if (!IsTemporary(exe)) EnsureShortcut(exe, StartMenuShortcut());
+    }
+
+    // Start menu shortcut. Windows Search (typing "Nord PDF" on the taskbar) and the Start menu's
+    // app list only know apps through their shortcuts, and a portable exe has none. Per user, no
+    // admin rights; re-pointed when the exe is moved.
+    static string StartMenuShortcut()
+    {
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Nord PDF.lnk");
+    }
+
+    // Run straight from a ZIP (or a browser's temp folder): that copy disappears, so don't point a shortcut at it.
+    static bool IsTemporary(string exe)
+    {
+        string temp = Path.GetFullPath(Path.GetTempPath()).TrimEnd('\\') + "\\";
+        return Path.GetFullPath(exe).StartsWith(temp, StringComparison.OrdinalIgnoreCase);
+    }
+
+    static void EnsureShortcut(string exe, string lnk)
+    {
+        object shell = null, sc = null;
+        try
+        {
+            Type t = Type.GetTypeFromProgID("WScript.Shell");
+            if (t == null) return;
+            shell = Activator.CreateInstance(t);
+            sc = t.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { lnk });
+            Type st = sc.GetType();
+            if (File.Exists(lnk) && string.Equals(st.InvokeMember("TargetPath", BindingFlags.GetProperty, null, sc, null) as string,
+                                                  exe, StringComparison.OrdinalIgnoreCase)) return;
+            st.InvokeMember("TargetPath", BindingFlags.SetProperty, null, sc, new object[] { exe });
+            st.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, sc, new object[] { Path.GetDirectoryName(exe) });
+            st.InvokeMember("IconLocation", BindingFlags.SetProperty, null, sc, new object[] { exe + ",0" });
+            st.InvokeMember("Description", BindingFlags.SetProperty, null, sc, new object[] { "Edit, convert, OCR, sign and protect PDF files" });
+            Directory.CreateDirectory(Path.GetDirectoryName(lnk));
+            st.InvokeMember("Save", BindingFlags.InvokeMethod, null, sc, null);
+        }
+        catch { /* a convenience only: never block start-up */ }
+        finally
+        {
+            if (sc != null) Marshal.FinalReleaseComObject(sc);
+            if (shell != null) Marshal.FinalReleaseComObject(shell);
+        }
     }
 
     static bool Set(string key, string name, string value)
@@ -303,6 +346,7 @@ static class Launcher
         }
         try { using (var k = hkcu.OpenSubKey(@"Software\Classes\.pdf\OpenWithProgids", true)) { if (k != null) k.DeleteValue(ProgId, false); } } catch { }
         try { using (var k = hkcu.OpenSubKey(@"Software\RegisteredApplications", true)) { if (k != null) k.DeleteValue("NordPDF", false); } } catch { }
+        try { File.Delete(StartMenuShortcut()); } catch { }
         SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);
     }
 

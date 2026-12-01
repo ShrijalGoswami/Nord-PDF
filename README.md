@@ -30,12 +30,32 @@ No installer and no Python needed. It's a single file you can keep anywhere: Des
 another PC.
 
 * **First launch** shows *Setting up Nord PDF* for about 10 seconds while the app unpacks
-  itself once. After that it opens in about 2 seconds.
+  itself once. After that it opens in about 2 seconds, and Nord PDF is in the Start menu: type
+  *Nord PDF* in Windows search.
 * **"Windows protected your PC"?** The app isn't code-signed yet, so SmartScreen may warn the
   first time. Click **More info → Run anyway**. The complete source code is in this repository.
 * **Requirements:** Windows 10 or 11 (64-bit). The window uses Microsoft Edge WebView2, which is
   built into Windows. Converting Word, Excel or PowerPoint files to PDF needs Microsoft Office
   or LibreOffice.
+
+## What's new
+
+**1.4.1**
+* Nord PDF now shows up in the **Start menu and Windows search**. Start it once, then type *Nord PDF*
+  in the taskbar search box.
+
+**1.4.0**
+* **Choose where your documents are stored.** *Storage → Change…* on the home screen moves the
+  working copies (with their undo history) and your Digital IDs to any folder, for example
+  `E:\NordPDF`, so they don't take space on C:. Everything is copied and checked before the switch.
+
+**1.3.1**
+* **Disk space stays bounded:** old working copies and undo history are removed automatically, and
+  the home screen shows the space used, with a remove button per document and *Clear all*.
+* Fixed: **Save / Download (Ctrl+S) failing with "405 Method Not Allowed"** when Nord PDF was opened
+  from a PDF, the Draw tool, Crop → All pages, Organize → Page range, and multi-select form lists.
+
+All versions and their downloads are on the [Releases](https://github.com/ShrijalGoswami/Nord-PDF/releases) page.
 
 ## Features
 
@@ -56,10 +76,11 @@ another PC.
 | **Reduce file size** | Compress images, subset fonts, Fast Web View |
 | **Print** | All, current, selected or custom pages, with or without comments, via the normal Windows print dialog |
 | **Everyday** | Search, undo/redo with version history, document properties, bookmarks, password-protected files |
-| **Windows integration** | Double-click a PDF or use *Open with → Nord PDF*; drag files onto the app; one window for all your files |
+| **Storage** | Keep your documents and Digital IDs on any drive (for example `E:\NordPDF`); see the space they use; remove documents or *Clear all*. Disk use is capped automatically |
+| **Windows integration** | Find it in the Start menu and Windows search; double-click a PDF or use *Open with → Nord PDF*; drag files onto the app; one window for all your files |
 
 <p align="center">
-  <img src="docs/images/home.png" width="640" alt="Nord PDF home screen">
+  <img src="docs/images/home.png" width="640" alt="Nord PDF home screen: Continue editing with the space used, and the Storage location on drive E">
 </p>
 
 **Keyboard shortcuts:** `V` select · `E` edit · `T` add text · `H` highlight · `N` note ·
@@ -82,8 +103,11 @@ another PC.
   Undo history is capped (60 steps and 300 MB per document, 1 GB in total; the oldest steps go
   first). The home screen shows the space used, with a remove button per document and
   *Clear all*. The log and the window cache are trimmed automatically too.
-* **Uninstall:** run `NordPDF.exe --unregister` once (removes it from *Open with*), then delete
-  `NordPDF.exe` and the folder `%LOCALAPPDATA%\NordPDF`.
+* **Moved NordPDF.exe?** Start it once from its new place; the Start menu shortcut and *Open with*
+  follow it.
+* **Uninstall:** run `NordPDF.exe --unregister` once (removes it from the Start menu and
+  *Open with*), then delete `NordPDF.exe`, the folder `%LOCALAPPDATA%\NordPDF` and, if you chose
+  one under *Storage*, your storage folder.
 
 ## How it works
 
@@ -116,8 +140,9 @@ packaging\build_exe.bat
 This writes `dist\NordPDF.exe`, a single self-extracting file. PyInstaller bundles the app into a
 folder, which is zipped and appended to a ~30 KB C# launcher (`packaging/launcher.cs`, compiled
 with the C# compiler built into Windows). The launcher verifies and unpacks it once per version
-to `%LOCALAPPDATA%\NordPDF\app`. PyInstaller's own one-file mode unpacks ~370 MB on *every*
-launch instead.
+to `%LOCALAPPDATA%\NordPDF\app` (removing older versions), and keeps the Start menu shortcut and
+*Open with* entries pointing at the exe. PyInstaller's own one-file mode unpacks ~370 MB on
+*every* launch instead.
 
 ### Tests
 
@@ -133,7 +158,8 @@ desktop.py              app entry: engine thread, native WebView2 window, Save-A
 run.py                  developer entry: server + browser
 pdfeditor/
   app.py                FastAPI: documents, page images, operations, exports, Digital IDs, local-only guard
-  workspace.py          each document = immutable versions (undo/redo); incremental saves once signed
+  workspace.py          each document = immutable versions (undo/redo); incremental saves once signed; disk limits
+  storage.py            where documents and Digital IDs live; moving them to another folder
   core/
     render.py           page images, text blocks, search, annotations
     edit.py             edit/add text, images, shapes, comments, redaction
@@ -164,7 +190,8 @@ Host and Origin checks block other websites and DNS-rebinding tricks.
   `winget install UB-Mannheim.TesseractOCR`. It's detected automatically (set `TESSERACT_CMD` if it's
   installed somewhere unusual). The built-in engine covers English and Chinese.
 * **LibreOffice** is used for Office → PDF when Microsoft Office isn't installed.
-* `NORDPDF_DATA=<folder>` changes where documents and Digital IDs are stored.
+* `NORDPDF_DATA=<folder>` changes where documents and Digital IDs are stored (a developer override;
+  it wins over the *Storage* setting).
 
 ## Limitations
 

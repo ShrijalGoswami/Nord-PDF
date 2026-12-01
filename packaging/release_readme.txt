@@ -1,4 +1,4 @@
-Nord PDF 1.4.0 for Windows 10/11 (64-bit)
+Nord PDF 1.4.1 for Windows 10/11 (64-bit)
 =========================================
 
 A free PDF editor that runs entirely on your own computer - no account,
@@ -32,6 +32,12 @@ WHAT IT CAN DO
 - Redact (permanently remove) sensitive content, password-protect, compress
 - Print, search, undo/redo with version history
 
+FIND IT IN START / WINDOWS SEARCH
+--------------------------------
+After the first start, Nord PDF is in the Start menu: type "Nord PDF" in the
+taskbar search box. (If you move NordPDF.exe, start it once from its new place
+and the shortcut follows.)
+
 OPEN PDFs FROM FILE EXPLORER
 ----------------------------
 Right-click any PDF > Open with > Nord PDF, or drag files onto NordPDF.exe.
@@ -49,8 +55,9 @@ use "Storage > Change..." on the home screen.
 UNINSTALL
 ---------
 1. Run once from a command prompt:  NordPDF.exe --unregister
-   (removes it from "Open with")
+   (removes it from the Start menu and "Open with")
 2. Delete NordPDF.exe and the folder %LOCALAPPDATA%\NordPDF
+   (and your storage folder, if you chose one under Storage)
 
 SOURCE CODE, HELP, LICENSE
 --------------------------
