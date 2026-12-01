@@ -343,6 +343,7 @@ def _com_export(app: str, src: Path, out: Path) -> None:
                 inst.DisplayAlerts = False
                 wb = inst.Workbooks.Open(str(src), ReadOnly=True)
                 try:
+                    _excel_fit_columns(inst, wb)
                     wb.ExportAsFixedFormat(0, str(out))  # xlTypePDF
                 finally:
                     wb.Close(False)
@@ -360,6 +361,59 @@ def _com_export(app: str, src: Path, out: Path) -> None:
                 except Exception:
                     pass
             pythoncom.CoUninitialize()
+
+
+# Excel PageSetup.PaperSize -> (width, height) in points, portrait. Other sizes are treated as Letter.
+_EXCEL_PAPER = {1: (612, 792), 3: (792, 1224), 5: (612, 1008), 7: (522, 756), 8: (842, 1191),
+                9: (595, 842), 10: (595, 842), 11: (420, 595), 12: (709, 1003), 13: (516, 729)}
+MIN_PORTRAIT_SCALE = 0.6  # a sheet that would be shrunk more than this in portrait is turned to landscape
+
+
+def _excel_fit_columns(xl, wb) -> None:
+    """Excel prints a sheet at 100% and moves the columns that don't fit onto extra pages, so a wide
+    table comes out as pages of row labels followed by pages of stray columns. Like Excel's own
+    "Fit All Columns on One Page", shrink such sheets to the page width; rows still continue on as
+    many pages as needed. Excel only ever shrinks, so sheets that already fit stay exactly as they
+    were. Sheets whose author chose a scale, fit-to-pages or manual column breaks are left alone."""
+    for ws in wb.Worksheets:
+        try:
+            if ws.Visible != -1:  # xlSheetVisible: hidden sheets are not exported
+                continue
+            ps = ws.PageSetup
+            if ps.Zoom != 100:  # a chosen scale, or False when fit-to-pages is already set
+                continue
+            try:
+                if any(b.Type == -4135 for b in ws.VPageBreaks):  # xlPageBreakManual
+                    continue
+            except Exception:  # noqa: BLE001  (needs a printer; then there are no breaks to keep)
+                pass
+            landscape = False
+            if ps.Orientation == 1:  # xlPortrait
+                paper_w, paper_h = _EXCEL_PAPER.get(int(ps.PaperSize), (612, 792))
+                width = _excel_print_width(ws, ps)
+                fits = paper_w - ps.LeftMargin - ps.RightMargin
+                landscape = width > 0 and fits / width < MIN_PORTRAIT_SCALE
+            xl.PrintCommunication = False  # apply the page setup in one go (much faster)
+            try:
+                ps.Zoom = False
+                ps.FitToPagesWide = 1
+                ps.FitToPagesTall = False
+                if landscape:
+                    ps.Orientation = 2  # xlLandscape
+            finally:
+                xl.PrintCommunication = True
+        except Exception:  # noqa: BLE001  (e.g. no printer installed): export as Excel lays it out
+            pass
+
+
+def _excel_print_width(ws, ps) -> float:
+    """Width in points of what Excel prints: the print area, or column A to the last used column
+    (or the right edge of a picture or chart beyond it)."""
+    if ps.PrintArea:
+        return max(a.Width for a in ws.Range(ps.PrintArea).Areas)  # each area prints separately
+    used = ws.UsedRange
+    width = ws.Range(ws.Cells(1, 1), ws.Cells(1, used.Column + used.Columns.Count - 1)).Width
+    return max([width] + [s.Left + s.Width for s in ws.Shapes])
 
 
 def any_to_pdf(files: list[tuple[str, bytes]], *, image_page_size: str = "a4") -> pymupdf.Document:

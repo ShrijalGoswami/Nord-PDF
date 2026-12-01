@@ -40,6 +40,15 @@ another PC.
 
 ## What's new
 
+**1.4.2**
+* Nord PDF now **starts on the home screen** instead of reopening the last PDF. Your recent
+  documents are still under *Continue editing*.
+* The window's cache of rendered pages is **cleared when you close Nord PDF**. What makes it start
+  fast (the unpacked app, compiled scripts, graphics caches) and your settings are kept.
+* **Excel to PDF keeps a table's columns together.** A sheet slightly wider than the page used to
+  have its last columns moved to separate pages; it's now shrunk to the page width, and very wide
+  sheets are turned to landscape. Sheets with their own print scaling are converted as set up.
+
 **1.4.1**
 * Nord PDF now shows up in the **Start menu and Windows search**. Start it once, then type *Nord PDF*
   in the taskbar search box.
@@ -102,7 +111,8 @@ All versions and their downloads are on the [Releases](https://github.com/Shrija
   the 10 most recent documents for *Continue editing* and removes those not opened for 30 days.
   Undo history is capped (60 steps and 300 MB per document, 1 GB in total; the oldest steps go
   first). The home screen shows the space used, with a remove button per document and
-  *Clear all*. The log and the window cache are trimmed automatically too.
+  *Clear all*. The window's cache of rendered pages is cleared when you close Nord PDF, and the
+  log is trimmed automatically.
 * **Moved NordPDF.exe?** Start it once from its new place; the Start menu shortcut and *Open with*
   follow it.
 * **Uninstall:** run `NordPDF.exe --unregister` once (removes it from the Start menu and

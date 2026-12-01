@@ -250,6 +250,46 @@ def test_word_round_trip(tmp_pdf):
         assert "Quarterly Report" in d[0].get_text()
 
 
+def _workbook(sheets: dict) -> bytes:
+    """sheets: name -> (columns, rows, column width, scale chosen by the author or None)."""
+    import openpyxl
+    from openpyxl.utils import get_column_letter
+    wb = openpyxl.Workbook()
+    wb.remove(wb.active)
+    for name, (cols, rows, width, scale) in sheets.items():
+        ws = wb.create_sheet(name)
+        for r in range(rows):  # every cell says where it is, so each PDF page can be checked
+            ws.append([f"{name} row {r}"] + [f"{name}:{c}" for c in range(1, cols)])
+        for c in range(1, cols + 1):
+            ws.column_dimensions[get_column_letter(c)].width = width
+        if scale:
+            ws.page_setup.scale = scale
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+@pytest.mark.skipif(not convert.office_capabilities()["excel"], reason="Microsoft Excel not installed")
+def test_excel_sheet_columns_stay_together():
+    data = _workbook({"Report": (6, 100, 18, None),   # a bit too wide for portrait (like a financial statement)
+                      "Wide": (30, 20, 12, None),     # far too wide: landscape
+                      "Narrow": (3, 10, 10, None),    # fits: printed exactly as before
+                      "Chosen": (12, 10, 18, 90)})    # a scale the author chose is kept, overflow and all
+    with pymupdf.open(stream=convert.office_to_pdf("book.xlsx", data), filetype="pdf") as d:
+        pages = {}
+        for p in d:
+            text = p.get_text()
+            pages.setdefault(next(n for n in ("Report", "Wide", "Narrow", "Chosen") if f"{n}:" in text), []).append(text)
+        portrait = [d[i].rect.width < d[i].rect.height for i in range(d.page_count)]
+        # every page of a sheet has its row labels and its last column side by side
+        assert 1 < len(pages["Report"]) <= 3
+        assert all("Report row" in t and "Report:5" in t for t in pages["Report"])
+        assert len(pages["Wide"]) == 1 and "Wide row" in pages["Wide"][0] and "Wide:29" in pages["Wide"][0]
+        assert len(pages["Narrow"]) == 1
+        assert len(pages["Chosen"]) > 1 and "Chosen:11" not in pages["Chosen"][0]  # split, as its author set it up
+        assert portrait == [True] * len(pages["Report"]) + [False, True] + [True] * len(pages["Chosen"])
+
+
 # ------------------------------------------------------------------ security / optimize / forms
 def test_protect_and_unlock(tmp_pdf):
     data, note = security.protect(tmp_pdf(make_doc()), user_password="open123", allow={"print": False})
