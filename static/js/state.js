@@ -38,7 +38,7 @@ export function setDoc(doc) {
     if (!prev || prev.id !== doc.id) state.selImage = null;
   }
   if (doc) {
-    localStorage.setItem('nordpdf.last', doc.id);
+    sessionStorage.setItem('nordpdf.last', doc.id); // reopened after a reload, not at the next start
     if (state.current >= doc.page_count) state.current = doc.page_count - 1;
     state.selected = new Set([...state.selected].filter((p) => p < doc.page_count));
     if (!state.selected.size) state.selected.add(state.current);

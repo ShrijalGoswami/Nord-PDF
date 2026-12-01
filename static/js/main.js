@@ -16,7 +16,7 @@ function showHome() {
   editor.hidden = true;
   home.hidden = false;
   state.doc = null;
-  localStorage.removeItem('nordpdf.last');
+  sessionStorage.removeItem('nordpdf.last');
   renderRecent();
   renderStorage();
 }
@@ -148,7 +148,7 @@ async function renderRecent() {
         if (!(await confirmDialog('Clear "Continue editing"?',
           `Removes Nord PDF's working copies and undo history (${fmtBytes(data.total_bytes)}). Your original files are not affected.`, 'Clear all', true))) return;
         try { await api.del('/api/documents'); } catch (e) { toast(e.message, 'error'); }
-        localStorage.removeItem('nordpdf.last');
+        sessionStorage.removeItem('nordpdf.last');
         renderRecent();
       },
     }, 'Clear all')));
@@ -169,7 +169,7 @@ async function renderRecent() {
         'aria-label': `Remove ${r.filename}`,
         onclick: async () => {
           try { await api.del(docUrl(r.id)); } catch { /* already gone */ }
-          if (localStorage.getItem('nordpdf.last') === r.id) localStorage.removeItem('nordpdf.last');
+          if (sessionStorage.getItem('nordpdf.last') === r.id) sessionStorage.removeItem('nordpdf.last');
           renderRecent();
         },
       }, icon('x'))));
@@ -389,7 +389,10 @@ function setupDesktopTip() {
     await openLaunchTokens(launch[1].split(','));
     return;
   }
-  const last = localStorage.getItem('nordpdf.last');
+  // Every start of the app begins on the home screen. The open document is remembered only in
+  // sessionStorage, which survives reloading the window (F5) but not closing the app.
+  localStorage.removeItem('nordpdf.last'); // 1.4.1 and earlier kept it here and reopened it at every start
+  const last = sessionStorage.getItem('nordpdf.last');
   if (last) {
     try { openDoc(await api.get(docUrl(last))); return; } catch { /* fall through */ }
   }

@@ -118,18 +118,47 @@ def test_continue_editing_list_and_remove(sessions):
     assert list(sessions.iterdir()) == []
 
 
+def _fill(folder, size=4096):
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "data_1").write_bytes(b"x" * size)
+    return folder
+
+
+def test_window_cache_cleared_on_exit_except_what_speeds_up_start(tmp_path):
+    storage = tmp_path / "webview"
+    default = storage / "EBWebView" / "Default"
+    cache = _fill(default / "Cache")  # rendered pages: removed
+    leftover = _fill(default / "Cache.old-123")  # an earlier exit that could not finish: removed
+    kept = [_fill(default / "Code Cache"), _fill(default / "GPUCache"), _fill(storage / "EBWebView" / "GrShaderCache")]
+    settings = _fill(default / "Local Storage")
+    assert desktop.clear_webview_cache(storage) == 2 * 4096
+    assert not cache.exists() and not leftover.exists()
+    assert all(k.exists() for k in kept) and settings.exists()
+    assert list(default.glob("Cache*")) == []
+    assert desktop.clear_webview_cache(storage) == 0  # nothing to do
+    assert desktop.clear_webview_cache(tmp_path / "never-started", wait=1) == 0
+
+
+def test_window_cache_in_use_is_left_for_the_next_start(tmp_path, monkeypatch):
+    storage = tmp_path / "webview"
+    cache = _fill(storage / "EBWebView" / "Default" / "Cache")
+    real_rename = type(cache).rename
+    monkeypatch.setattr(type(cache), "rename", lambda self, target: (_ for _ in ()).throw(PermissionError(32, "in use")))
+    assert desktop.clear_webview_cache(storage, wait=0.3) == 0
+    assert cache.exists()  # gave up without deleting files the window may still use
+    monkeypatch.setattr(type(cache), "rename", real_rename)
+    desktop.trim_webview_cache(storage)  # next start, before the window opens
+    assert not cache.exists()
+
+
 def test_log_and_window_cache_stay_small(tmp_path, monkeypatch):
     storage = tmp_path / "webview"
-    cache = storage / "EBWebView" / "Default" / "Cache"
-    cache.mkdir(parents=True)
-    (cache / "data_1").write_bytes(b"x" * 4096)
-    keep = storage / "EBWebView" / "Default" / "Local Storage"
-    keep.mkdir()
-    (keep / "leveldb.log").write_bytes(b"settings")
+    code = _fill(storage / "EBWebView" / "Default" / "Code Cache")
+    keep = _fill(storage / "EBWebView" / "Default" / "Local Storage")
     desktop.trim_webview_cache(storage, limit=10_000)
-    assert cache.exists()  # under the limit: untouched
+    assert code.exists()  # helps the window start fast: kept while under the limit
     desktop.trim_webview_cache(storage, limit=1_000)
-    assert not cache.exists() and (keep / "leveldb.log").exists()
+    assert not code.exists() and keep.exists()
 
     home = tmp_path / "home"
     (home / "data").mkdir(parents=True)

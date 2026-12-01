@@ -109,18 +109,58 @@ def _tree_size(p: Path) -> int:
     return total
 
 
+def clear_webview_cache(storage: Path, wait: float = 0.0) -> int:
+    """Delete the window's HTTP cache: the rendered page images and thumbnails of the documents
+    that were viewed. It only matters while a document is open, so it is cleared when the app
+    closes. Kept, because they make the next start fast: compiled JavaScript ("Code Cache") and
+    GPU shaders; and Local Storage (settings, saved signature), which is not a cache.
+
+    Right after the window closes its browser process may still hold the files for a moment, so
+    this retries for up to `wait` seconds. Anything left over is removed at the next start, before
+    the window opens. Returns the bytes freed."""
+    import shutil
+
+    default = storage / "EBWebView" / "Default"
+    freed = 0
+    for old in default.glob("Cache.old-*"):  # left by an earlier attempt
+        freed += _tree_size(old)
+        shutil.rmtree(old, ignore_errors=True)
+    cache = default / "Cache"
+    if not cache.is_dir():
+        return freed
+    # Rename first: Windows refuses while any file inside is still open, so a successful rename
+    # means the cache is no longer in use, and a new window can start with a fresh one meanwhile.
+    trash = default / f"Cache.old-{os.getpid()}"
+    deadline = time.monotonic() + wait
+    while True:
+        try:
+            cache.rename(trash)
+            break
+        except OSError:
+            if time.monotonic() >= deadline:
+                log.info("window cache still in use; it is cleared at the next start")
+                return freed
+            time.sleep(0.1)
+    freed += _tree_size(trash)
+    shutil.rmtree(trash, ignore_errors=True)
+    return freed
+
+
 def trim_webview_cache(storage: Path, limit: int = WEBVIEW_CACHE_LIMIT) -> None:
-    """The window keeps rendered page images in its HTTP cache. Clear the caches when they get
-    big (they refill on demand). Local Storage (recent settings, saved signature) is not touched.
-    Call only before the window starts."""
+    """At start, before the window opens: clear what is left of the HTTP cache (normally already
+    done when the app closed), and the caches kept for a fast start if they ever grow past `limit`
+    (they refill on demand). Local Storage is not touched."""
+    freed = clear_webview_cache(storage)
     base = storage / "EBWebView"
-    caches = [base / "Default" / n for n in ("Cache", "Code Cache", "GPUCache")] + [base / "GrShaderCache"]
-    size = sum(_tree_size(c) for c in caches if c.is_dir())
+    kept = [base / "Default" / "Code Cache", base / "Default" / "GPUCache", base / "GrShaderCache"]
+    size = sum(_tree_size(c) for c in kept if c.is_dir())
     if size > limit:
         import shutil
-        for c in caches:
+        for c in kept:
             shutil.rmtree(c, ignore_errors=True)
-        log.info("cleared %.0f MB of window cache", size / 2 ** 20)
+        freed += size
+    if freed:
+        log.info("cleared %.1f MB of window cache", freed / 2 ** 20)
 
 
 def housekeeping() -> None:
@@ -403,9 +443,16 @@ def main() -> None:
     except KeyboardInterrupt:
         pass
     finally:
-        clear_instance(home)
+        clear_instance(home)  # first: a PDF opened from now on starts a new Nord PDF
         server.should_exit = True
         thread.join(timeout=5)
+        if not args.no_window:
+            try:
+                freed = clear_webview_cache(home / "webview", wait=5)
+                if freed:
+                    log.info("cleared %.1f MB of window cache", freed / 2 ** 20)
+            except Exception:
+                log.warning("could not clear the window cache", exc_info=True)
         log.info("stopped")
 
 
