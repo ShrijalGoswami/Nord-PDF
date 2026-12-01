@@ -1,4 +1,4 @@
-Nord PDF 1.3.1 for Windows 10/11 (64-bit)
+Nord PDF 1.4.0 for Windows 10/11 (64-bit)
 =========================================
 
 A free PDF editor that runs entirely on your own computer - no account,
@@ -43,6 +43,8 @@ WHERE YOUR DATA IS
 Nord PDF edits a copy, never your original file. Old copies are removed
 automatically (the 10 most recent are kept, none older than 30 days, 1 GB
 at most), and "Continue editing" on the home screen has "Clear all".
+To keep documents and Digital IDs on another drive (for example E:\NordPDF),
+use "Storage > Change..." on the home screen.
 
 UNINSTALL
 ---------

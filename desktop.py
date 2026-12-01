@@ -40,6 +40,9 @@ def is_frozen() -> bool:
 
 
 def app_home() -> Path:
+    """Settings, log, window cache. Fixed; the data folder can be moved elsewhere (see storage.py)."""
+    if os.environ.get("NORDPDF_HOME"):
+        return Path(os.environ["NORDPDF_HOME"])
     if os.environ.get("NORDPDF_DATA"):
         return Path(os.environ["NORDPDF_DATA"]).parent
     if is_frozen():
@@ -62,8 +65,15 @@ def migrate_legacy_data(home: Path) -> None:
 
 def setup() -> Path:
     home = app_home()
-    migrate_legacy_data(home)
-    os.environ.setdefault("NORDPDF_DATA", str(home / "data"))
+    os.environ["NORDPDF_HOME"] = str(home)
+    if not os.environ.get("NORDPDF_DATA"):  # (set = developer/test override)
+        from pdfeditor.storage import read_settings, resolve_data_dir
+        if not read_settings(home).get("data_dir"):
+            migrate_legacy_data(home)
+        data, unavailable = resolve_data_dir(home)  # the folder chosen under Storage, or the default
+        os.environ["NORDPDF_DATA"] = str(data)
+        if unavailable:
+            os.environ["NORDPDF_STORAGE_MISSING"] = unavailable
     Path(os.environ["NORDPDF_DATA"]).mkdir(parents=True, exist_ok=True)
     logfile = home / "nordpdf.log"
     try:  # keep the log small: start a fresh one past 2 MB (the previous one is kept as .old)
@@ -78,6 +88,9 @@ def setup() -> Path:
         sys.stderr = sys.stderr or stream
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s",
                         handlers=[logging.FileHandler(logfile, encoding="utf-8")])
+    if os.environ.get("NORDPDF_STORAGE_MISSING"):
+        log.warning("storage folder %s is not available; using %s for now",
+                    os.environ["NORDPDF_STORAGE_MISSING"], os.environ["NORDPDF_DATA"])
     return home
 
 
@@ -211,6 +224,15 @@ class Bridge:
         path.write_bytes(data)
         return {"filename": path.name, "path": str(path),
                 "headers": {k: v for k, v in headers.items() if k.startswith("x-")}}
+
+    def choose_folder(self, start: str = ""):
+        """Native "Select folder" dialog (Storage location). Returns the path or None."""
+        import webview
+
+        chosen = self._window.create_file_dialog(webview.FileDialog.FOLDER, directory=start or "")
+        if not chosen:
+            return None
+        return chosen if isinstance(chosen, str) else chosen[0]
 
     def open_default_apps(self):
         """Windows Settings page where the user can make Nord PDF the default PDF app

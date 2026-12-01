@@ -135,6 +135,7 @@ def test_log_and_window_cache_stay_small(tmp_path, monkeypatch):
     (home / "data").mkdir(parents=True)
     log = home / "nordpdf.log"
     log.write_bytes(b"x" * 100)
+    monkeypatch.setenv("NORDPDF_HOME", str(home))
     monkeypatch.setenv("NORDPDF_DATA", str(home / "data"))
     monkeypatch.setattr(desktop, "LOG_LIMIT", 50)
     import logging
@@ -185,3 +186,103 @@ def test_multi_select_list_fields(sessions, tmp_path):
     assert forms._selected(doc, w) == ["Red", "नीला"]
     client.post(f"/api/documents/{did}/ops/fill_form", json={"values": {str(lb["xref"]): []}})
     assert {f["name"]: f for f in client.get(f"/api/documents/{did}/fields").json()["fields"]}["colours"]["value"] == []
+
+
+# ------------------------------------------------------------------ storage location (move to e.g. E:)
+@pytest.fixture
+def data_home(tmp_path, monkeypatch):
+    """A private app home + data folder, restored afterwards (the move switches module globals)."""
+    from pdfeditor.core import sign
+    home = tmp_path / "home"
+    data = home / "data"
+    (data / "sessions").mkdir(parents=True)
+    (data / "ids").mkdir()
+    monkeypatch.setenv("NORDPDF_HOME", str(home))
+    monkeypatch.setenv("NORDPDF_DATA", str(data))
+    monkeypatch.delenv("NORDPDF_STORAGE_MISSING", raising=False)
+    monkeypatch.setattr(workspace, "DATA_DIR", data)
+    monkeypatch.setattr(workspace, "SESSIONS_DIR", data / "sessions")
+    monkeypatch.setattr(sign, "IDS_DIR", data / "ids")
+    return home
+
+
+def test_move_storage_to_another_folder_and_back(data_home, tmp_path):
+    from pdfeditor import storage
+    did = client.post("/api/documents", files={"file": ("keep.pdf", make_doc(n_pages=2), "application/pdf")}).json()["id"]
+    client.post(f"/api/documents/{did}/ops/rotate", json={"pages": [0], "angle": 90})
+    ident = client.post("/api/ids", json={"name": "Mover", "password": "secret1"}).json()["id"]["id"]
+    before = client.get("/api/settings/storage").json()
+    assert before["is_default"] and before["bytes"] > 0
+
+    target = tmp_path / "E-drive" / "NordPDF"
+    plan = client.post("/api/settings/storage", json={"path": str(target), "dry_run": True}).json()
+    assert plan["to"] == str(target) and plan["files"] >= 4
+    assert not target.exists()  # a dry run changes nothing
+    r = client.post("/api/settings/storage", json={"path": str(target)})
+    assert r.status_code == 200, r.text
+    assert r.json()["path"] == str(target) and not r.json()["is_default"]
+    assert (target / "sessions" / did / "meta.json").exists() and (target / "ids" / f"{ident}.p12").exists()
+    assert not (data_home / "data").exists()  # the old copy is gone from C:
+    # everything keeps working from the new place, including undo and new documents
+    doc = client.get(f"/api/documents/{did}").json()
+    assert doc["page_count"] == 2 and doc["can_undo"]
+    assert client.post(f"/api/documents/{did}/undo").status_code == 200
+    assert [i["id"] for i in client.get("/api/ids").json()["ids"]] == [ident]
+    new = client.post("/api/documents", files={"file": ("new.pdf", make_doc(), "application/pdf")}).json()["id"]
+    assert (target / "sessions" / new).is_dir()
+    assert storage.read_settings(data_home)["data_dir"] == str(target)
+
+    # back to the default folder
+    r = client.post("/api/settings/storage", json={"path": None})
+    assert r.status_code == 200 and r.json()["is_default"], r.text
+    assert (data_home / "data" / "sessions" / did).is_dir() and not (target / "sessions").exists()
+    assert "data_dir" not in storage.read_settings(data_home)
+    assert client.get(f"/api/documents/{new}").status_code == 200
+
+
+def test_storage_target_rules(data_home, tmp_path):
+    busy = tmp_path / "Documents"
+    busy.mkdir()
+    (busy / "taxes.xlsx").write_bytes(b"not ours")
+    plan = client.post("/api/settings/storage", json={"path": str(busy), "dry_run": True}).json()
+    assert plan["to"] == str(busy / "Nord PDF")  # a folder with other files gets a subfolder
+    for bad, msg in [("relative\folder", "full folder path"),
+                     (str(data_home / "data"), "already stored there"),
+                     (str(data_home / "app" / "x"), "belongs to the Nord PDF app"),
+                     (str(data_home / "data" / "sessions" / "x"), "outside the current storage folder")]:
+        r = client.post("/api/settings/storage", json={"path": bad, "dry_run": True})
+        assert r.status_code == 400 and msg in r.json()["error"], (bad, r.text)
+    (busy / "taxes.xlsx").unlink()
+    assert client.post("/api/settings/storage", json={"path": str(busy), "dry_run": True}).json()["to"] == str(busy)
+
+
+def test_startup_uses_the_chosen_folder_or_falls_back(tmp_path, monkeypatch):
+    import logging
+    from pdfeditor import storage
+    home = tmp_path / "home"
+    home.mkdir()
+    chosen = tmp_path / "E" / "NordPDF"
+    storage.write_settings(home, {"data_dir": str(chosen)})
+    monkeypatch.setenv("NORDPDF_HOME", str(home))
+    monkeypatch.setenv("NORDPDF_DATA", "placeholder")
+    monkeypatch.delenv("NORDPDF_DATA")
+    monkeypatch.delenv("NORDPDF_STORAGE_MISSING", raising=False)
+    root = logging.getLogger()
+    handlers = root.handlers[:]
+    try:
+        desktop.setup()
+        assert os.environ["NORDPDF_DATA"] == str(chosen) and "NORDPDF_STORAGE_MISSING" not in os.environ
+        # drive gone (here: the path runs through a file, so it cannot be created)
+        blocker = tmp_path / "unplugged"
+        blocker.write_bytes(b"")
+        storage.write_settings(home, {"data_dir": str(blocker / "NordPDF")})
+        del os.environ["NORDPDF_DATA"]
+        desktop.setup()
+        assert os.environ["NORDPDF_DATA"] == str(home / "data")
+        assert os.environ["NORDPDF_STORAGE_MISSING"] == str(blocker / "NordPDF")
+        assert storage.read_settings(home)["data_dir"] == str(blocker / "NordPDF")  # kept for when it is back
+    finally:
+        for h in root.handlers[:]:
+            if h not in handlers:
+                root.removeHandler(h)
+                h.close()

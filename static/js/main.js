@@ -18,6 +18,7 @@ function showHome() {
   state.doc = null;
   localStorage.removeItem('nordpdf.last');
   renderRecent();
+  renderStorage();
 }
 
 function showEditor() {
@@ -173,6 +174,65 @@ async function renderRecent() {
         },
       }, icon('x'))));
   }
+}
+
+// Storage: where the working copies (+ undo history) and Digital IDs live; can be moved, e.g. to E:.
+async function renderStorage() {
+  const el = $('#storage-bar');
+  let s;
+  try { s = await api.get('/api/settings/storage'); } catch { el.hidden = true; return; }
+  const free = s.free_bytes == null ? '' : ` · ${fmtBytes(s.free_bytes)} free`;
+  el.replaceChildren(icon('folder'),
+    h('span', {},
+      s.unavailable ? [h('b', {}, s.unavailable), ' is not available (drive disconnected?), so documents are kept in ', h('b', {}, s.path), ' for now.']
+        : ['Documents and Digital IDs are stored in ', h('b', { title: s.path }, s.path), h('span', { class: 'muted' }, ` · ${fmtBytes(s.bytes)}${free}`)]),
+    h('button', { class: 'btn', onclick: () => storageDialog(s) }, 'Change…'));
+  el.classList.toggle('warn', !!s.unavailable);
+  el.hidden = false;
+}
+
+async function storageDialog(s) {
+  const input = h('input', { type: 'text', placeholder: 'For example E:\\NordPDF', spellcheck: 'false' });
+  const canBrowse = isDesktop() && window.pywebview.api.choose_folder;
+  const browse = canBrowse ? h('button', {
+    class: 'btn', type: 'button', style: { flex: 'none' },
+    onclick: async () => { const p = await window.pywebview.api.choose_folder(s.path); if (p) input.value = p; },
+  }, icon('folder'), 'Browse…') : null;
+  const body = h('div', {},
+    h('p', { style: { marginTop: 0 } }, 'Nord PDF keeps working copies of your documents (with their undo history) and your Digital IDs here. Your original files are never moved or changed.'),
+    h('dl', { class: 'kv' },
+      h('dt', {}, 'Current folder'), h('dd', { style: { wordBreak: 'break-all' } }, s.path),
+      h('dt', {}, 'Using'), h('dd', {}, fmtBytes(s.bytes)),
+      s.free_bytes == null ? null : [h('dt', {}, 'Free on that drive'), h('dd', {}, fmtBytes(s.free_bytes))]),
+    s.unavailable ? h('div', { class: 'callout warn' }, `The folder you chose (${s.unavailable}) is not available. Reconnect the drive and restart Nord PDF, or choose a new folder.`) : null,
+    h('div', { class: 'field' }, h('label', {}, 'Move to another folder'), h('div', { class: 'row' }, input, browse)),
+    h('p', { class: 'muted', style: { fontSize: '12.5px', margin: '4px 0 0' } },
+      'If the folder already contains other files, a "Nord PDF" folder is created inside it. The app itself stays where Windows installed it.'));
+  const buttons = [{ label: 'Cancel', value: null }];
+  if (!s.is_default) buttons.push({ label: 'Use the default folder', value: { path: null } });
+  buttons.push({
+    label: 'Move here', kind: 'primary', onClick: () => {
+      if (!input.value.trim()) { toast(canBrowse ? 'Click Browse… to choose a folder.' : 'Type a folder path first.', 'error'); return false; }
+      return { path: input.value.trim() };
+    },
+  });
+  const choice = await modal({ title: 'Storage location', body, buttons, wide: true });
+  if (choice) await moveStorage(choice.path);
+}
+
+async function moveStorage(path) {
+  let plan;
+  try { plan = await api.post('/api/settings/storage', { path, dry_run: true }); } catch (e) { toast(e.message, 'error', 8000); return; }
+  const files = `${plan.files} file${plan.files === 1 ? '' : 's'}`;
+  if (!(await confirmDialog('Move your documents?',
+    `Move ${fmtBytes(plan.bytes)} (${files}) to ${plan.to}? Nord PDF will keep its documents and Digital IDs there from now on.`, 'Move'))) return;
+  const done = busy('Moving your documents…');
+  try {
+    const r = await api.post('/api/settings/storage', { path });
+    toast(`Moved ${fmtBytes(r.moved_bytes)} to ${r.path}`, 'ok', 6000);
+  } catch (e) { toast(e.message, 'error', 8000); } finally { done(); }
+  renderStorage();
+  renderRecent();
 }
 
 const dz = $('#dropzone');

@@ -23,7 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from .core import convert, edit, forms, headerfooter, imageedit, ocr, pages, render, security, sign, watermark
 from .core import images as pdfimages
 from .core.geometry import parse_pages
-from . import workspace
+from . import storage, workspace
 from .workspace import ROOT, Workspace, WorkspaceError, is_signed_file, open_workspace
 
 log = logging.getLogger("pdfeditor")
@@ -295,6 +295,21 @@ def list_documents():
 def remove_all_documents():
     """Remove every working copy (the user's original files are not affected)."""
     return {"removed": workspace.remove_all()}
+
+
+@app.get("/api/settings/storage")
+def get_storage():
+    """Where documents (working copies + undo history) and Digital IDs are kept."""
+    return storage.info()
+
+
+@app.post("/api/settings/storage")
+def set_storage(body: dict = Body(...)):
+    """Move the data folder. {"path": "E:\\\\NordPDF"} or {"path": null} for the default;
+    {"dry_run": true} only checks it and says where the data would go."""
+    if body.get("dry_run"):
+        return storage.plan(body.get("path"))
+    return storage.move(body.get("path"))
 
 
 @app.get("/api/documents/{doc_id}")

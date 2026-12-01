@@ -71,7 +71,9 @@ another PC.
 * **Open PDFs from File Explorer:** right-click a PDF → *Open with → Nord PDF*, or drag files onto
   `NordPDF.exe`. To make it your default PDF app, click *Make default PDF app…* on the home screen.
 * **Your data:** working copies of your documents, their edit history, Digital IDs and the log
-  are kept in `%LOCALAPPDATA%\NordPDF`. Nothing is sent anywhere. The app works without internet; the only
+  are kept in `%LOCALAPPDATA%\NordPDF`. To keep documents and Digital IDs on another drive, use
+  **Storage → Change…** on the home screen (for example `E:\NordPDF`); everything is moved there
+  and the old copy is removed. Nothing is sent anywhere. The app works without internet; the only
   network feature is an optional signature timestamp server that you configure yourself.
 * **Saving:** every change creates a new version you can undo. Use **Download** (`Ctrl+S`) to
   save the edited PDF wherever you like.
@@ -120,7 +122,7 @@ launch instead.
 ### Tests
 
 ```powershell
-.\.venv\Scripts\python -m pytest                                   # 62 tests, temporary data folder
+.\.venv\Scripts\python -m pytest                                   # 65 tests, temporary data folder
 .\.venv\Scripts\python packaging\smoke_test_exe.py http://127.0.0.1:17999   # against a running NordPDF.exe --no-window --port 17999
 ```
 
